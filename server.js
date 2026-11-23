@@ -2127,9 +2127,26 @@ app.get('/api/streamer-rankings', async (req, res) => {
 });
 
 // Ajustes completos del usuario autenticado (para sincronizar entre la web y el .exe).
+/* Apps viejas (hasta 1.7.21) pueden quedar en un bucle que baja todo cada 10 s y descarta la respuesta.
+   Freno: sólo a la app de PC (fetch de Node), si en 2 min ya bajó lo mismo 4 veces Y además está subiendo
+   su configuración (o sea, ya tiene la suya). El primer inicio de sesión en una PC nunca se frena. */
+const heavyPulls = new Map();
+const heavyPushAt = new Map();
+function loopingHeavyPull(req, user, what) {
+  if (!/^node$/i.test(String(req.headers['user-agent'] || ''))) return false;
+  const now = Date.now();
+  const key = user.id + ':' + what;
+  const hits = (heavyPulls.get(key) || []).filter((t) => now - t < 120000);
+  hits.push(now);
+  heavyPulls.set(key, hits);
+  if (heavyPulls.size > 4000) heavyPulls.clear();
+  if (heavyPushAt.size > 4000) heavyPushAt.clear();
+  return hits.length > 4 && now - (heavyPushAt.get(user.id) || 0) < 120000;
+}
 app.get('/api/my-settings', (req, res) => {
   const user = userFromRequest(req);
   if (!user) return res.status(401).json({ error: 'no auth' });
+  if (loopingHeavyPull(req, user, 's')) return res.status(429).json({ error: 'espera' });
   const room = getRoomForUser(user);
   res.json({ settings: room.getSettings(), exists: room.hasSavedSettings() });
 });
@@ -2611,6 +2628,7 @@ app.post('/api/editor-rapido/media', express.json({ limit: '40mb' }), (req, res)
 app.get('/api/profiles/full', (req, res) => {
   const user = userFromRequest(req);
   if (!user) return res.status(401).json({ error: 'no auth' });
+  if (loopingHeavyPull(req, user, 'p')) return res.status(429).json({ error: 'espera' });
   const room = getRoomForUser(user);
   res.json({ ok: true, profiles: room.getProfilesFull() });
 });
@@ -2619,7 +2637,9 @@ app.post('/api/profiles/full', express.json({ limit: '16mb' }), (req, res) => {
   if (!user) return res.status(401).json({ error: 'no auth' });
   const room = getRoomForUser(user);
   if (req.body?.profiles) room.importProfilesFull(req.body.profiles);
-  res.json({ ok: true, settings: room.getSettings(), profiles: room.getProfilesInfo() });
+  // Sin devolver la configuración: la app no la usa y eran cientos de KB por guardado.
+  res.json({ ok: true });
+  heavyPushAt.set(user.id, Date.now());
 });
 
 async function relayProfileActionToRemote(userId, path, body) {
