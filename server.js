@@ -2127,27 +2127,31 @@ app.get('/api/streamer-rankings', async (req, res) => {
 });
 
 // Ajustes completos del usuario autenticado (para sincronizar entre la web y el .exe).
-/* Apps viejas (hasta 1.7.21) pueden quedar en un bucle que baja todo cada 10 s y descarta la respuesta.
-   Freno: sólo a la app de PC (fetch de Node), si en 2 min ya bajó lo mismo 4 veces Y además está subiendo
-   su configuración (o sea, ya tiene la suya). El primer inicio de sesión en una PC nunca se frena. */
+/* Versiones con el bucle (caps → /api/me) bajan todo cada 10 s. Freno por SESIÓN (la PC y el VPS son sesiones
+   distintas): sólo si en 2 min ya bajó lo mismo más de 4 veces Y la configuración no cambió desde la última vez
+   que esa sesión la recibió. Si otro equipo guardó algo, siempre se entrega. */
 const heavyPulls = new Map();
-const heavyPushAt = new Map();
-function loopingHeavyPull(req, user, what) {
+function loopingHeavyPull(req, what, room) {
   if (!/^node$/i.test(String(req.headers['user-agent'] || ''))) return false;
+  const sid = parseCookies(req.headers.cookie)[SESSION_COOKIE];
+  if (!sid) return false;
   const now = Date.now();
-  const key = user.id + ':' + what;
-  const hits = (heavyPulls.get(key) || []).filter((t) => now - t < 120000);
+  const key = sid + ':' + what;
+  const body = what === 'p' ? { ...room.getProfilesFull(), syncTs: 0, periodPersist: null } : room.getSettings();
+  const print = crypto.createHash('sha1').update(JSON.stringify(body)).digest('hex');
+  const prev = heavyPulls.get(key);
+  const hits = (prev && prev.print === print ? prev.hits : []).filter((t) => now - t < 120000);
+  if (hits.length >= 4) return true;
   hits.push(now);
-  heavyPulls.set(key, hits);
   if (heavyPulls.size > 4000) heavyPulls.clear();
-  if (heavyPushAt.size > 4000) heavyPushAt.clear();
-  return hits.length > 4 && now - (heavyPushAt.get(user.id) || 0) < 120000;
+  heavyPulls.set(key, { print, hits });
+  return false;
 }
 app.get('/api/my-settings', (req, res) => {
   const user = userFromRequest(req);
   if (!user) return res.status(401).json({ error: 'no auth' });
-  if (loopingHeavyPull(req, user, 's')) return res.status(429).json({ error: 'espera' });
   const room = getRoomForUser(user);
+  if (loopingHeavyPull(req, 's', room)) return res.status(429).json({ error: 'espera' });
   res.json({ settings: room.getSettings(), exists: room.hasSavedSettings() });
 });
 
@@ -2628,8 +2632,8 @@ app.post('/api/editor-rapido/media', express.json({ limit: '40mb' }), (req, res)
 app.get('/api/profiles/full', (req, res) => {
   const user = userFromRequest(req);
   if (!user) return res.status(401).json({ error: 'no auth' });
-  if (loopingHeavyPull(req, user, 'p')) return res.status(429).json({ error: 'espera' });
   const room = getRoomForUser(user);
+  if (loopingHeavyPull(req, 'p', room)) return res.status(429).json({ error: 'espera' });
   res.json({ ok: true, profiles: room.getProfilesFull() });
 });
 app.post('/api/profiles/full', express.json({ limit: '16mb' }), (req, res) => {
@@ -2639,7 +2643,6 @@ app.post('/api/profiles/full', express.json({ limit: '16mb' }), (req, res) => {
   if (req.body?.profiles) room.importProfilesFull(req.body.profiles);
   // Sin devolver la configuración: la app no la usa y eran cientos de KB por guardado.
   res.json({ ok: true });
-  heavyPushAt.set(user.id, Date.now());
 });
 
 async function relayProfileActionToRemote(userId, path, body) {
