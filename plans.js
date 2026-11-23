@@ -53,6 +53,7 @@ export const CAPABILITIES = {
     { key: 'ov_alertvideo', label: 'Alertas + Videos', path: '/overlay.html' },
     { key: 'ov_perrito', label: 'Perrito', path: '/perrito.html' },
     { key: 'ov_jarron', label: 'Jarrón', path: '/jarron.html' },
+    { key: 'ov_jarronliquido', label: 'Jarrón de líquido', path: '/jarron-liquido.html' },
     { key: 'ov_vaquita', label: 'Vaquita', path: '/vaquita.html' },
     { key: 'ov_marranito', label: 'Marranito', path: '/marranito.html' },
     { key: 'ov_pelotas', label: 'Pelotas de fans', path: '/pelotas.html' },
@@ -100,6 +101,7 @@ export const CAPABILITIES = {
     { key: 'ov_top1fire', label: 'Top 1 Donador Fuego', path: '/top1fire.html' },
     { key: 'ov_giftbanner', label: 'Meta de regalos (foto)', path: '/meta-regalos-foto.html' },
     { key: 'ov_meta', label: 'Barra de meta (Hype)', path: '/meta.html' },
+    { key: 'ov_metapro', label: 'Barras de meta PRO', path: '/meta-pro.html' },
     { key: 'ov_metamc', label: 'Barra de meta (Minecraft)', path: '/meta-minecraft.html' },
     { key: 'ov_metamario', label: 'Barra de meta (Mario Bros)', path: '/meta-mario.html' },
     { key: 'ov_metadbz', label: 'Barra de meta (Dragon Ball Super)', path: '/meta-dragonball.html' },
@@ -114,6 +116,7 @@ export const CAPABILITIES = {
     { key: 'ov_toplikeslista', label: 'Ranking likes (lista)', path: '/toplikes-lista.html' },
     { key: 'ov_topdiamanteslista', label: 'Ranking diamantes (lista)', path: '/topdiamantes-lista.html' },
     { key: 'ov_topvivo', label: 'Top en vivo', path: '/top-vivo.html' },
+    { key: 'ov_rankrotatorio', label: 'Ranking rotatorio likes / diamantes (Glass)', path: '/ranking-rotatorio-glass.html' },
     { key: 'ov_toplikesgamer', label: 'Ranking likes (gamer)', path: '/toplikes-gamer.html' },
     { key: 'ov_topdiamgamer', label: 'Ranking monedas (gamer)', path: '/topdiamantes-gamer.html' },
     { key: 'ov_toppoints', label: 'Top 3 puntos', path: '/toppoints.html' },
@@ -246,6 +249,10 @@ let configIsFallback = false;
    (el sorteo !pavo antes se controlaba con «Sorteos overlay»). */
 // OJO: debe ir ANTES de loadConfig() (si va después, al arrancar falla y se pierde la config).
 const FEATURE_INHERIT = {
+  // Antes iban con otro overlay: heredan lo que el admin ya tenía marcado.
+  ov_jarronliquido: 'ov_jarron',
+  ov_metapro: 'ov_meta',
+  ov_rankrotatorio: 'ov_topvivo',
   ov_sorteospavos: 'ov_sorteos',
   // Parkour Paradise antes iba con «Servidor Minecraft»: hereda lo que ya estaba marcado.
   game_mcparadise: 'game_mcservidor',
