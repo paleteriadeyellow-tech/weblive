@@ -4418,6 +4418,7 @@ const FEATURE_FLAG_DEFS = [
   { key: 'accInteractive', label: 'Interactive Acciones', default: true },
   { key: 'baileAgencyGlobal', label: 'Agencia de baile (global)', default: true },
   { key: 'spotifyTabGlobal', label: 'Pestaña Spotify (global)', default: true },
+  { key: 'blockFreeLive', label: 'Bloquear conexión de cuentas Free (solo Premium puede conectar su live)', default: false },
 ];
 function readFeatureFlags() {
   let raw = {};
