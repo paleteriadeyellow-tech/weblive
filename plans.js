@@ -133,6 +133,7 @@ export const CAPABILITIES = {
     { key: 'ov_alertaseguidor', label: 'Alerta de nuevo seguidor', path: '/alerta-seguidor.html' },
     { key: 'ov_nuevoseguidorv2', label: 'Nuevo seguidor v2', path: '/nuevo-seguidor-v2.html' },
     { key: 'ov_creditos', label: 'Créditos del live (final de película)', path: '/creditos.html' },
+    { key: 'ov_arbolnavidad', label: 'Árbol de Navidad (esferas con foto)', path: '/arbol-navidad.html' },
     { key: 'ov_timer', label: 'Temporizador (overlay)', path: '/timer.html' },
     { key: 'ov_top1', label: 'Top 1 Donador (MVP)', path: '/top1.html' },
     { key: 'ov_spotify', label: 'Spotify (lista)', path: '/spotify-overlay.html' },
@@ -230,6 +231,7 @@ function defaultConfig() {
   freeFeatures.ov_editorrapido = false;
   // Créditos de fin de live: Premium por defecto (el admin lo puede abrir para gratis).
   freeFeatures.ov_creditos = false;
+  freeFeatures.ov_arbolnavidad = false;
   // Juegos: cerrados en gratis salvo el pack básico. Cualquier juego nuevo = Premium.
   for (const g of CAPABILITIES.games) {
     freeFeatures[g.key] = FREE_GAMES.has(g.key);
