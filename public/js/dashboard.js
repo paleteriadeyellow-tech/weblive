@@ -4482,7 +4482,7 @@ async function loadAdminFeatureFlags() {
     if (!defs.length) { box.innerHTML = '<p class="tts-sub">Sin flags definidos.</p>'; return; }
     box.innerHTML = defs.map((def) => `
       <label class="switch-row plain" style="display:flex;align-items:center;gap:10px;margin:6px 0">
-        <input type="checkbox" data-flag="${esc(def.key)}" ${flags[def.key] !== false ? 'checked' : ''}>
+        <input type="checkbox" data-flag="${esc(def.key)}" ${(def.default === false ? !!flags[def.key] : flags[def.key] !== false) ? 'checked' : ''}>
         <span>${esc(def.label || def.key)}</span>
       </label>`).join('');
   } catch {
@@ -12777,6 +12777,8 @@ document.querySelectorAll('.subtab').forEach((btn) => {
     const targetId = btn.dataset.subView || ('sub-' + btn.dataset.sub);
     const target = host.querySelector('#' + targetId);
     if (target) target.classList.add('active');
+    // Admin → Flags (ej. bloquear conexión de cuentas Free): se cargan al abrir la pestaña.
+    if (targetId === 'sub-admin-flags') loadAdminFeatureFlags();
   };
 });
 

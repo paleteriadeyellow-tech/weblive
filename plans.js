@@ -63,6 +63,7 @@ export const CAPABILITIES = {
     { key: 'ov_giftgoals', label: 'Metas de regalos', path: '/gift-metas.html' },
     { key: 'ov_winscounter', label: 'Contador de victorias', path: '/contador-wins.html' },
     { key: 'ov_contadorvidas', label: 'Contador de vidas', path: '/contador-vidas.html' },
+    { key: 'ov_contadorcorazones', label: 'Contador de corazones', path: '/contador-corazones.html' },
     { key: 'ov_contadortotems', label: 'Contador de tótems', path: '/contador-totems.html' },
     { key: 'ov_contadoritems', label: 'Contador de ítems', path: '/contador-items.html' },
     { key: 'ov_winscountergamer', label: 'Contador de victorias (Gamer HUD)', path: '/contador-wins-gamer.html' },
@@ -86,6 +87,7 @@ export const CAPABILITIES = {
     { key: 'ov_barras', label: 'Barras rotativas', path: '/barras.html' },
     { key: 'ov_donorlevel', label: 'Nivel de donador', path: '/donor-level.html' },
     { key: 'ov_fanlevel', label: 'Nivel de fan', path: '/fan-level.html' },
+    { key: 'ov_nivelfananim', label: 'Subida de nivel de fan (animación)', path: '/nivel-fan-animado.html' },
     { key: 'ov_giftsent', label: 'Regalo enviado', path: '/gift-sent.html' },
     { key: 'ov_giftfeed', label: 'Combo de regalos', path: '/gift-feed.html' },
     { key: 'ov_mejorregalo', label: 'Mejor regalo', path: '/mejorregalo.html' },
@@ -255,6 +257,8 @@ const FEATURE_INHERIT = {
   // Antes iban con otro overlay: heredan lo que el admin ya tenía marcado.
   ov_jarronliquido: 'ov_jarron',
   ov_metapro: 'ov_meta',
+  // Nuevo: sigue lo que el admin ya tenía puesto en «Nivel de fan».
+  ov_nivelfananim: 'ov_fanlevel',
   ov_rankrotatorio: 'ov_topvivo',
   ov_sorteospavos: 'ov_sorteos',
   // Parkour Paradise antes iba con «Servidor Minecraft»: hereda lo que ya estaba marcado.
@@ -262,6 +266,7 @@ const FEATURE_INHERIT = {
   // Antes iban dentro de «Regalo enviado» / «Contador de victorias»: heredan lo que ya estaba marcado.
   ov_giftfeed: 'ov_giftsent',
   ov_contadorvidas: 'ov_winscounter',
+  ov_contadorcorazones: 'ov_winscounter',
   ov_contadortotems: 'ov_winscounter',
   ov_contadoritems: 'ov_winscounter',
 };
