@@ -30,6 +30,11 @@ function errText(data) {
   } catch { return ''; }
 }
 
+/** Respuesta «no está en vivo» (sin pedir firma). El .exe la reconoce por «not online». */
+export function offlineReply() {
+  return { status: 404, offline: true, data: Buffer.from(JSON.stringify({ code: 404, message: 'User is not online (offline): no está en vivo' })), setCookie: '', roomId: '' };
+}
+
 /** Sala del live a partir del usuario (Euler). Devuelve { ok, roomId, isLive, status, message }. */
 export async function eulerRoomId(uniqueId) {
   const r = await api().anchors.retrieveRoomId(String(uniqueId || '').replace(/^@+/, ''));
@@ -51,6 +56,9 @@ export async function eulerSignWebcast({ roomId, uniqueId, cursor, useMobile, us
       const status = q.status && q.status !== 200 ? q.status : 404;
       return { status, data: Buffer.from(JSON.stringify({ code: status, message: q.message || 'No se encontró la sala del live.' })), setCookie: '', roomId: '' };
     }
+    // Euler devuelve la ÚLTIMA sala aunque el usuario esté apagado; pedir la firma de esa sala vieja
+    // gasta 1 de las «salas LIVE distintas por día». Si dice que no está en vivo, no se pide.
+    if (q.isLive === false) return offlineReply();
     rid = q.roomId;
   }
   if (!rid) throw new Error('Falta la sala del live.');

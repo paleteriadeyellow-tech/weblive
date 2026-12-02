@@ -3,7 +3,7 @@
 // batalla y overlays totalmente aislados (ver room.js). Aquí solo va lo compartido:
 // catálogo de regalos, archivos estáticos, autenticación y el enrutado de WebSockets.
 import { eulerStartupLine, isEulerConfigured } from './euler-config.js';
-import { eulerSignWebcast } from './euler-sign.js';
+import { eulerSignWebcast, eulerRoomId, offlineReply } from './euler-sign.js';
 import http from 'node:http';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -4840,28 +4840,42 @@ app.post('/api/euler/firma', express.json({ limit: '4kb' }), async (req, res) =>
     for (const [k, v] of eulerSignHits) if (!v.some((t) => now - t < 86400000)) eulerSignHits.delete(k);
   }
   const b = req.body || {};
-  const roomId = String(b.roomId || '').replace(/\D/g, '') || undefined;
+  let roomId = String(b.roomId || '').replace(/\D/g, '') || undefined;
   const uniqueId = roomId ? undefined : (parseTikTokUsernameInput(b.uniqueId || '') || undefined);
   if (!roomId && !uniqueId) return res.status(400).json({ ok: false, error: 'falta_sala' });
+  const who = String(user.username || user.id);
+  const tag = uniqueId ? '@' + uniqueId : 'sala ' + roomId;
+  const asJson = (r) => ({
+    ok: true, status: r.status, data: r.data.toString('base64'), setCookie: r.setCookie || '',
+    roomId: r.status === 200 ? (r.roomId || '') : '', requestId: r.requestId || '', agentId: r.agentId || '',
+  });
   try {
+    // Sin sala: se pregunta primero (eso no gasta sala). Euler devuelve la ÚLTIMA sala aunque el usuario
+    // esté apagado; pedir la firma de esa sala vieja gastaba 1 de las «salas LIVE distintas por día».
+    if (!roomId && uniqueId) {
+      const q = await eulerRoomId(uniqueId);
+      if (!q.ok || !q.roomId) {
+        console.log('  [euler] ' + who + ' ' + tag + ': sin sala (' + (q.status || '?') + ') → sin firma');
+        return res.json(asJson(offlineReply()));
+      }
+      if (q.isLive === false) {
+        console.log('  [euler] ' + who + ' ' + tag + ': no está en vivo → sin firma (no gasta sala)');
+        return res.json(asJson(offlineReply()));
+      }
+      roomId = q.roomId;
+    }
     // API nueva de Euler (la ruta vieja /webcast/fetch ya no existe).
     const ua = new TikTokLiveConnection('livecoins', { fetchRoomInfoOnConnect: false }).webClient.axiosInstance?.defaults?.headers?.['User-Agent'];
     const r = await eulerSignWebcast({
-      roomId, uniqueId,
+      roomId,
       cursor: String(b.cursor || '').slice(0, 300) || undefined,
       useMobile: !!b.useMobile,
       userAgent: ua,
     });
-    res.json({
-      ok: true,
-      status: r.status,
-      data: r.data.toString('base64'),
-      setCookie: r.setCookie,
-      roomId: r.status === 200 ? r.roomId : '',
-      requestId: r.requestId || '',
-      agentId: r.agentId || '',
-    });
+    console.log('  [euler] ' + who + ' ' + tag + ' sala ' + roomId + ' → firma ' + r.status);
+    res.json(asJson(r));
   } catch (e) {
+    console.log('  [euler] ' + who + ' ' + tag + ': error ' + String(e?.message || e).slice(0, 120));
     res.status(502).json({ ok: false, error: 'firma', message: String(e?.message || e).slice(0, 200) });
   }
 });
