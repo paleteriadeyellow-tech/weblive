@@ -35,6 +35,7 @@ import {
   saveDesktopLastLogin, clearDesktopLastLogin, bootstrapDesktopSessionToken, ensureSessionForUser,
   inferDesktopLastLoginFromUsers, getSessionUser, getDesktopLastLoginUser,
   publicEmailFields, setUserVerifiedEmail, syncMirrorVerifiedEmail,
+  setUserKickLink,
 } from './auth.js';
 import {
   requestLinkEmailCode, verifyLinkEmailCode,
@@ -53,6 +54,7 @@ import { mountGiftCodeRoutes } from './giftcodes.js';
 import { mountAgencyRoutes } from './agencies.js';
 import { mountRecargasRoutes } from './recargas.js';
 import { mountTiendaRoutes } from './tienda.js';
+import { mountKickRoutes } from './kick.js';
 import { sendPaymentReceipt, startExpiryReminders } from './billing-mail.js';
 import { testRcon, testObs, testStreamerbot, testServertap } from './integrations.js';
 import { bootstrapUserMedia, registerUserUpload, userUploadKind, migrateUserMediaDir } from './scripts/user-media-guard.mjs';
@@ -1756,6 +1758,8 @@ mountGiftCodeRoutes(app, {
 mountRecargasRoutes(app, { requireAdmin: (req, res, next) => requireAdmin(req, res, next) });
 // Tienda de diamantes Free Fire (paga con Mercado Pago / PayPal y entrega con la API de recargas).
 mountTiendaRoutes(app, { userFromRequest, requireAdmin: (req, res, next) => requireAdmin(req, res, next) });
+// Kick (multichat): login OAuth, webhook y stream al .exe. Ver kick.js.
+mountKickRoutes(app, { userFromRequest, getUserById, setUserKickLink });
 
 // Agencias: mapa + directorio de agencias, solicitudes y leads (datos en la nube).
 mountAgencyRoutes(app, {

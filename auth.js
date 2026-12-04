@@ -567,6 +567,25 @@ export function setUserDesktopAppVersion(id, version) {
   return true;
 }
 
+/** Cuenta de Kick vinculada (multichat). null = desvincular. Aditivo: no toca otros campos. */
+export function setUserKickLink(id, link) {
+  const u = users.find((x) => String(x.id) === String(id));
+  if (!u) return false;
+  if (!link) {
+    if (!u.kick) return true;
+    delete u.kick;
+  } else {
+    u.kick = {
+      userId: Number(link.userId) || 0,
+      name: String(link.name || '').slice(0, 60),
+      picture: String(link.picture || '').slice(0, 500),
+      at: Date.now(),
+    };
+  }
+  saveUsers();
+  return true;
+}
+
 function ensureBadgeStats(u) {
   if (!u.badgeStats || typeof u.badgeStats !== 'object') u.badgeStats = emptyBadgeStats();
   const s = u.badgeStats;
