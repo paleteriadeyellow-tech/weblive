@@ -49,6 +49,8 @@ const withDiscount = (value, pct) => (pct > 0 ? (Number(value) * (100 - pct) / 1
 function daysForPaid(userId, plan, paid) {
   if (plan === 'founder') return DAYS;
   const full = Number(PRICES[plan]);
+  // Pagó el precio anterior completo (orden creada antes del cambio): mes completo.
+  if (plan === 'premium' && Math.abs(Number(paid) - 320) <= 0.5) return DAYS;
   if (!(Number(paid) < full - 0.01) || referralFirstPayment(userId)) return DAYS;
   return Math.max(1, Math.floor(DAYS * Number(paid) / full));
 }
@@ -195,9 +197,15 @@ async function fulfillOrderOnce(orderId, grants, onGranted) {
   if (!userId) { lost('sin cuenta'); return { ok: false, error: 'pago sin cuenta' }; }
   if (String(order.currency || CURRENCY).toUpperCase() !== CURRENCY) { lost('moneda'); return { ok: false, error: 'moneda no válida' }; }
   const paid = Number(order.total_paid_amount || order.total_amount);
-  const want = pack ? Number(pack.amount)
+  // Precio anterior: una orden creada antes del cambio (p. ej. OXXO pagado días después) sigue valiendo.
+  const LEGACY = { premium: 320, 'vip-3': 830, 'vip-6': 1570, 'vip-12': 2950 };
+  const pct = Number(referralAccepted(userId)) || 0;
+  const wantNow = pack ? Number(pack.amount)
     : plan === 'founder' ? Number(PRICES.founderMonthly) // mínimo válido; el primer pago es mayor
-      : Number(withDiscount(PRICES[plan], Number(referralAccepted(userId)) || 0));
+      : Number(withDiscount(PRICES[plan], pct));
+  const oldBase = pack ? LEGACY[pack.id] : (plan === 'premium' ? LEGACY.premium : 0);
+  const wantOld = oldBase ? (pack ? oldBase : Number(withDiscount(Number(oldBase).toFixed(2), pct))) : wantNow;
+  const want = Math.min(wantNow, wantOld);
   if (!Number.isFinite(paid) || paid + 0.5 < want) { lost('monto'); return { ok: false, error: 'monto no válido' }; }
   // Founder a precio de mensualidad solo si ya era Founder.
   if (!pack && plan === 'founder' && paid + 0.5 < Number(PRICES.founderFirst)

@@ -105,7 +105,7 @@
         { key: 'alertaFollow', label: 'Diseño alerta seguidor' },
         { key: 'nuevoSeguidorV2', label: 'Diseño nuevo seguidor v2' },
         { key: 'fuegos', label: 'Diseño fuegos artificiales' },
-        { key: 'chatGamer', label: 'Chat Gamer' },
+        { key: 'chatGamer', label: 'Multi Chat' },
         { key: 'giftRoulette', label: 'Ruleta de regalos' },
         { key: 'streamJoin', label: 'Join al live' },
         { key: 'streamJoinMc', label: 'Join al live (Minecraft)' },

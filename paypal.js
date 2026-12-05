@@ -37,9 +37,23 @@ const withDiscount = (value, pct) => (pct > 0 ? (Number(value) * (100 - pct) / 1
 
 /** Días a dar por un pago mensual. Si pagó con descuento de invitado pero ya había pagado antes
     (otra orden con descuento ya se usó), recibe los días en proporción a lo que pagó. */
+// Precios anteriores: un pedido creado antes del cambio de precio y pagado después sigue valiendo completo.
+const LEGACY_PLAN_AMOUNT = { premium: ['17.00'] };
+const LEGACY_PACK_AMOUNT = { 'vip-3': '45.00', 'vip-6': '85.00', 'vip-12': '160.00' };
+function legacyFull(plan, paid) {
+  return (LEGACY_PLAN_AMOUNT[plan] || []).some((v) => Math.abs(Number(paid) - Number(v)) <= 0.05);
+}
+function packAmountOk(value, pack) {
+  const got = Number(value);
+  if (!Number.isFinite(got) || !pack) return false;
+  if (Math.abs(got - Number(pack.amount)) <= 0.05) return true;
+  const old = LEGACY_PACK_AMOUNT[pack.id];
+  return !!old && Math.abs(got - Number(old)) <= 0.05;
+}
 function daysForPaid(userId, plan, paid) {
   if (plan === 'founder') return DAYS;
   const full = Number(PLAN_AMOUNT[plan]);
+  if (legacyFull(plan, paid)) return DAYS;
   if (!(Number(paid) < full - 0.01) || referralFirstPayment(userId)) return DAYS;
   return Math.max(1, Math.floor(DAYS * Number(paid) / full));
 }
@@ -181,7 +195,9 @@ function amountOk(value, currency, plan = 'premium', userId = '', isFounderMembe
   // Founder: el primer pago siempre vale; la mensualidad solo si ya era Founder.
   if (p === 'founder') return near(FOUNDER_FIRST) || (near(FOUNDER_MONTHLY) && !!(isFounderMember && isFounderMember(userId)));
   const pct = Number(referralAccepted(userId)) || 0;
-  return near(PLAN_AMOUNT[p]) || (pct > 0 && near(withDiscount(PLAN_AMOUNT[p], pct)));
+  const olds = LEGACY_PLAN_AMOUNT[p] || [];
+  return near(PLAN_AMOUNT[p]) || (pct > 0 && near(withDiscount(PLAN_AMOUNT[p], pct)))
+    || olds.some((v) => near(v) || (pct > 0 && near(withDiscount(Number(v).toFixed(2), pct))));
 }
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -232,7 +248,7 @@ async function fulfillCapture(info, grants, onGranted) {
   const { userId, plan, pack } = splitCustomId(info.userId);
   info.userId = userId;
   if (pack) {
-    if (String(info.currency || '').toUpperCase() !== CURRENCY || Math.abs(Number(info.value) - Number(pack.amount)) > 0.05) {
+    if (String(info.currency || '').toUpperCase() !== CURRENCY || !packAmountOk(info.value, pack)) {
       return { ok: false, error: 'monto no válido' };
     }
   } else if (!amountOk(info.value, info.currency, plan, info.userId, grants.isFounderMember)) {
@@ -336,7 +352,7 @@ export async function captureAndGrant(orderId, grants, onGranted) {
     if (isShop(i.userId)) return shopHandler ? shopHandler.approved(String(orderId), pre.data) : { ok: false, error: 'tienda no disponible' };
     const { userId, plan, pack } = splitCustomId(i.userId);
     const amountValid = pack
-      ? String(i.currency || '').toUpperCase() === CURRENCY && Math.abs(Number(i.value) - Number(pack.amount)) <= 0.05
+      ? String(i.currency || '').toUpperCase() === CURRENCY && packAmountOk(i.value, pack)
       : amountOk(i.value, i.currency, plan, userId, grants.isFounderMember);
     if (!userId || !amountValid) {
       console.error('[paypal] orden no válida, NO se cobra:', orderId, i.userId, i.value, i.currency);

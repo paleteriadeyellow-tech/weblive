@@ -1237,7 +1237,7 @@ const CAP_LABELS = {
   ov_alertaregalo: 'Alerta de regalo',
   ov_alertalikes: 'Alerta de likes',   ov_alertaseguidor: 'Alerta de nuevo seguidor', ov_nuevoseguidorv2: 'Nuevo seguidor v2', ov_timer: 'Temporizador (overlay)',
   ov_fuegos: 'Fuegos artificiales',
-  ov_chatgamer: 'Chat Gamer',
+  ov_chatgamer: 'Multi Chat',
   ov_giftroulette: 'Ruleta de regalos',
   ov_top1fire: 'Top 1 Donador Fuego', ov_toppoints: 'Top puntos',
   ov_top1: 'Top 1 Donador (MVP)',
@@ -1568,7 +1568,7 @@ function renderPlanPricing() {
           <div class="ipp-tier-sub">Para empezar a transmitir</div>
           <div class="ipp-price">$0<span>/ siempre</span></div>
         </div>
-        <ul class="ipp-list">${buildList('free')}</ul>
+        <ul class="ipp-list">${buildList('free')}${li(false, 'Multichat: <b>Kick, Twitch y YouTube</b>')}</ul>
         <div class="ipp-foot">
           ${myTier === 'free' ? '<button class="ipp-btn is-current" disabled>✓ Plan actual</button>' : '<button class="ipp-btn ghost" disabled>Incluido</button>'}
         </div>
@@ -1583,7 +1583,7 @@ function renderPlanPricing() {
           <div class="ipp-price-note">${pp.currency || 'USD'} · pago con PayPal</div>
           ${myTier === 'free' || (myTier === 'pro' && !proForever) ? refBadge : ''}
         </div>
-        <ul class="ipp-list">${buildList('premium')}${li(false, 'Juegos interactivos')}</ul>
+        <ul class="ipp-list">${buildList('premium')}${li(false, 'Juegos interactivos')}${li(false, 'Multichat: <b>Kick, Twitch y YouTube</b>')}</ul>
         <div class="ipp-foot">
           ${proBtn}
           ${proUntilTxt}
@@ -1600,7 +1600,7 @@ function renderPlanPricing() {
           <div class="ipp-price-note">${pp.currency || 'USD'} · pago con PayPal</div>
           ${canBuy ? refBadge : ''}
         </div>
-        <ul class="ipp-list">${buildList('premium')}${li(true, 'Juegos interactivos')}</ul>
+        <ul class="ipp-list">${buildList('premium')}${li(true, 'Juegos interactivos')}${li(true, 'Multichat: <b>Kick, Twitch y YouTube</b>')}</ul>
         <div class="ipp-foot">
           ${vipBtn}
           ${myTier === 'premium' ? premUntilTxt : ''}
@@ -1620,6 +1620,7 @@ function renderPlanPricing() {
         </div>
         <ul class="ipp-list">
           ${li(true, 'Todo lo de <b>VIP</b>, sin límites')}
+          ${li(true, 'Multichat: <b>Kick, Twitch y YouTube</b>')}
           ${li(true, `Mensualidad de <b>$${fMonthly}</b> para siempre desde el 2.º mes`)}
           ${li(true, 'Insignia <b>👑 Founder</b> en tu cuenta')}
           ${li(true, 'Apoyas el desarrollo de la app')}
