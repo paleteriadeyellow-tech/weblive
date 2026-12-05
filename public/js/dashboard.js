@@ -1457,8 +1457,8 @@ function renderPlanPricing() {
   const premUntil = Number(window.MY_PREMIUM_UNTIL || 0);
   const premForever = premCurrent && !(premUntil > 0) && !window.IS_ADMIN;
   const canBuy = !window.IS_ADMIN && window.CAPS.plan !== 'founder' && !premForever;
-  const pp = window.PAYPAL_PREMIUM || { enabled: false, amount: '17.00', proAmount: '12.00', currency: 'USD', days: 30 };
-  const priceLabel = `$${pp.amount || '17'} ${pp.currency || 'USD'}`;
+  const pp = window.PAYPAL_PREMIUM || { enabled: false, amount: '20.00', proAmount: '12.00', currency: 'USD', days: 30 };
+  const priceLabel = `$${pp.amount || '20'} ${pp.currency || 'USD'}`;
   const daysLabel = `${pp.days || 30} días`;
 
   const myTier = window.IS_ADMIN ? 'admin'
@@ -1596,7 +1596,7 @@ function renderPlanPricing() {
         <div class="ipp-tier-head">
           <img class="ipp-tier-logo" src="/img/planes/vip.webp?v=1" alt="Plan VIP" width="640" height="439" decoding="async">
           <div class="ipp-tier-sub">Todo desbloqueado, sin límites</div>
-          <div class="ipp-price">${priceHtml(pp.amount || '17')}<span>/ ${daysLabel}</span></div>
+          <div class="ipp-price">${priceHtml(pp.amount || '20')}<span>/ ${daysLabel}</span></div>
           <div class="ipp-price-note">${pp.currency || 'USD'} · pago con PayPal</div>
           ${canBuy ? refBadge : ''}
         </div>
@@ -1675,11 +1675,11 @@ function renderPlanPricing() {
 }
 
 /* Precios y paquetes de la pestaña Planes (solo texto: el cobro de estos se hace por Discord). */
-const PLAN_PRICES = { proMonthly: 12, vipMonthly: 17, founderFirst: 50, founderMonthly: 12 };
+const PLAN_PRICES = { proMonthly: 12, vipMonthly: 20, founderFirst: 50, founderMonthly: 12 };
 const PLAN_PACKS = [
-  { id: 'vip-3', tier: 'vip', label: '3 meses', price: 45, full: 51, desc: 'VIP durante 3 meses.' },
-  { id: 'vip-6', tier: 'vip', label: '6 meses', price: 85, full: 102, desc: 'VIP durante 6 meses.' },
-  { id: 'vip-12', tier: 'vip', label: '1 año', price: 160, full: 204, desc: 'VIP durante 12 meses.' },
+  { id: 'vip-3', tier: 'vip', label: '3 meses', price: 53, full: 60, desc: 'VIP durante 3 meses.' },
+  { id: 'vip-6', tier: 'vip', label: '6 meses', price: 100, full: 120, desc: 'VIP durante 6 meses.' },
+  { id: 'vip-12', tier: 'vip', label: '1 año', price: 188, full: 240, desc: 'VIP durante 12 meses.' },
   // full = $50 del primer mes + $12 por cada mes siguiente.
   { id: 'founder-6', tier: 'founder', label: '6 meses', price: 100, full: 110, desc: 'Founder: primer mes + 5 meses.' },
   { id: 'founder-12', tier: 'founder', label: '1 año', price: 165, full: 182, desc: 'Founder: primer mes + 11 meses.' },
@@ -1719,7 +1719,7 @@ function openAgencyWhatsApp() {
 }
 
 function openPremiumWhatsApp() {
-  const msg = `Hola, quiero comprar el Plan Premium ($17 USD/mes) de Livecoins. Mi usuario es: ${window.MY_USER || ''}`;
+  const msg = `Hola, quiero comprar el Plan Premium ($20 USD/mes) de Livecoins. Mi usuario es: ${window.MY_USER || ''}`;
   const url = 'https://wa.me/522202079074?text=' + encodeURIComponent(msg);
   if (typeof openExternalLink === 'function') openExternalLink(url);
   else window.open(url, '_blank', 'noopener,noreferrer');
@@ -1765,7 +1765,7 @@ async function loadPaypalPremiumStatus() {
     const d = await r.json().catch(() => ({}));
     window.PAYPAL_PREMIUM = {
       enabled: !!(d && d.enabled),
-      amount: d && d.amount ? d.amount : '17.00',
+      amount: d && d.amount ? d.amount : '20.00',
       proAmount: d && d.proAmount ? d.proAmount : '12.00',
       founderFirst: d && d.founderFirst ? d.founderFirst : '50.00',
       founderMonthly: d && d.founderMonthly ? d.founderMonthly : '12.00',
@@ -1775,7 +1775,7 @@ async function loadPaypalPremiumStatus() {
       days: d && d.days ? d.days : 30,
     };
   } catch {
-    window.PAYPAL_PREMIUM = { enabled: false, amount: '17.00', proAmount: '12.00', currency: 'USD', days: 30 };
+    window.PAYPAL_PREMIUM = { enabled: false, amount: '20.00', proAmount: '12.00', currency: 'USD', days: 30 };
   }
 }
 

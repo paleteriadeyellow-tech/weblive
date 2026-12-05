@@ -16,7 +16,7 @@ const WEBHOOK_ID = String(process.env.PAYPAL_WEBHOOK_ID || '').trim();
 const MODE = String(process.env.PAYPAL_MODE || 'live').toLowerCase() === 'sandbox' ? 'sandbox' : 'live';
 const API = MODE === 'sandbox' ? 'https://api-m.sandbox.paypal.com' : 'https://api-m.paypal.com';
 const CURRENCY = String(process.env.PAYPAL_CURRENCY || 'USD').toUpperCase();
-const AMOUNT = Number(process.env.PAYPAL_PREMIUM_AMOUNT || 17).toFixed(2);
+const AMOUNT = Number(process.env.PAYPAL_PREMIUM_AMOUNT || 20).toFixed(2);
 const DAYS = Math.max(1, Math.round(Number(process.env.PAYPAL_PREMIUM_DAYS || 30) || 30));
 // Plan PRO: todo lo de Premium menos los juegos interactivos.
 const PRO_AMOUNT = Number(process.env.PAYPAL_PRO_AMOUNT || 12).toFixed(2);
@@ -48,11 +48,11 @@ function amountFor(plan, userId, isFounderMember) {
   return withDiscount(PLAN_AMOUNT[plan], Number(referralDiscount(userId)) || 0);
 }
 // Paquetes: pago único que suma esos días al plan. Al terminar, se renueva al precio normal
-// (VIP $17/mes; Founder $12/mes, porque con el paquete ya cuenta como Founder).
+// (VIP $20/mes; Founder $12/mes, porque con el paquete ya cuenta como Founder).
 const PACKS = {
-  'vip-3': { plan: 'premium', days: 90, amount: '45.00', label: 'VIP 3 meses' },
-  'vip-6': { plan: 'premium', days: 180, amount: '85.00', label: 'VIP 6 meses' },
-  'vip-12': { plan: 'premium', days: 365, amount: '160.00', label: 'VIP 1 año' },
+  'vip-3': { plan: 'premium', days: 90, amount: '53.00', label: 'VIP 3 meses' },
+  'vip-6': { plan: 'premium', days: 180, amount: '100.00', label: 'VIP 6 meses' },
+  'vip-12': { plan: 'premium', days: 365, amount: '188.00', label: 'VIP 1 año' },
   'founder-6': { plan: 'founder', days: 180, amount: '100.00', label: 'Founder 6 meses' },
   'founder-12': { plan: 'founder', days: 365, amount: '165.00', label: 'Founder 1 año' },
 };

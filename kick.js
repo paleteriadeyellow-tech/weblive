@@ -17,7 +17,15 @@ import express from 'express';
 
 const ID_HOST = 'https://id.kick.com';
 const API = 'https://api.kick.com/public/v1';
-const EVENTS = [{ name: 'chat.message.sent', version: 1 }];
+const EVENTS = [
+  { name: 'chat.message.sent', version: 1 },
+  // Para Eventos de Kick (Follow, Subscribe, subs regaladas, Kicks). Si Kick rechaza alguno, el chat sigue.
+  { name: 'channel.followed', version: 1 },
+  { name: 'channel.subscription.new', version: 1 },
+  { name: 'channel.subscription.renewal', version: 1 },
+  { name: 'channel.subscription.gifts', version: 1 },
+  { name: 'kicks.gifted', version: 1 },
+];
 const MAX_STREAMS_PER_USER = 3;
 
 function env(k) { return String(process.env[k] || '').trim(); }
@@ -93,8 +101,12 @@ export function mountKickRoutes(app, { userFromRequest, getUserById, setUserKick
       const r = await api('POST', '/events/subscriptions', {
         json: { events: missing, method: 'webhook', broadcaster_user_id: Number(kickUserId) },
       });
-      const errs = (r?.data || []).filter((x) => x.error).map((x) => `${x.name}: ${x.error}`);
-      if (errs.length) throw new Error(errs.join('; '));
+      const bad = (r?.data || []).filter((x) => x.error);
+      // Solo el chat es imprescindible; los demás eventos se avisan en el log y no cortan la conexión.
+      const chatErr = bad.filter((x) => x.name === 'chat.message.sent');
+      const other = bad.filter((x) => x.name !== 'chat.message.sent');
+      if (other.length) console.error('  [kick] eventos no aceptados:', other.map((x) => `${x.name}: ${x.error}`).join('; '));
+      if (chatErr.length) throw new Error(chatErr.map((x) => `${x.name}: ${x.error}`).join('; '));
     }
     subOkAt.set(key, Date.now());
   }
@@ -172,6 +184,25 @@ export function mountKickRoutes(app, { userFromRequest, getUserById, setUserKick
       text: content.replace(/\[emote:\d+:([^\]]*)\]/g, '$1').trim(),
       replyTo: String(d?.replies_to?.sender?.username || ''),
     };
+  }
+
+  /** Follow / sub / subs regaladas / Kicks → { kind, id, user, display, photo, amount, giftName }. */
+  function normalizeEvent(type, d, msgId) {
+    const who = (u) => ({ user: String(u?.username || ''), display: String(u?.username || ''), photo: String(u?.profile_picture || '') });
+    if (type === 'channel.followed') return { kind: 'follow', id: msgId, ...who(d?.follower) };
+    if (type === 'channel.subscription.new' || type === 'channel.subscription.renewal') {
+      return { kind: 'subscribe', id: msgId, ...who(d?.subscriber), isSub: true };
+    }
+    if (type === 'channel.subscription.gifts') {
+      const g = d?.gifter || {};
+      const u = g.is_anonymous ? { user: 'Anónimo', display: 'Anónimo', photo: '' } : who(g);
+      return { kind: 'subGift', id: msgId, ...u, amount: Array.isArray(d?.giftees) ? Math.max(1, d.giftees.length) : 1 };
+    }
+    if (type === 'kicks.gifted') {
+      const gift = d?.gift || {};
+      return { kind: 'kicksGift', id: msgId, ...who(d?.sender), amount: Number(gift.amount) || 0, giftName: String(gift.name || '') };
+    }
+    return null;
   }
 
   /* ------------------------------- Rutas ------------------------------- */
@@ -333,6 +364,10 @@ export function mountKickRoutes(app, { userFromRequest, getUserById, setUserKick
     if (!set || !set.size) return;
     let out = null;
     if (type === 'chat.message.sent') out = { type: 'chat', data: normalizeChat(d) };
+    else {
+      const e = normalizeEvent(type, d, msgId);
+      if (e && e.user) out = { type: 'event', data: e };
+    }
     if (!out) return;
     for (const s of set) sse(s.res, 'kick', out);
   });

@@ -22,14 +22,14 @@ const money = (v, def) => Number(v || def).toFixed(2);
 // Precios en pesos (los mismos planes y paquetes que PayPal).
 const PRICES = {
   pro: money(process.env.MP_PRO_AMOUNT, 220),
-  premium: money(process.env.MP_PREMIUM_AMOUNT, 320),
+  premium: money(process.env.MP_PREMIUM_AMOUNT, 375),
   founderFirst: money(process.env.MP_FOUNDER_FIRST, 920),
   founderMonthly: money(process.env.MP_FOUNDER_MONTHLY, 220),
 };
 const PACKS = {
-  'vip-3': { plan: 'premium', days: 90, amount: money(process.env.MP_PACK_VIP3, 830), label: 'VIP 3 meses' },
-  'vip-6': { plan: 'premium', days: 180, amount: money(process.env.MP_PACK_VIP6, 1570), label: 'VIP 6 meses' },
-  'vip-12': { plan: 'premium', days: 365, amount: money(process.env.MP_PACK_VIP12, 2950), label: 'VIP 1 año' },
+  'vip-3': { plan: 'premium', days: 90, amount: money(process.env.MP_PACK_VIP3, 995), label: 'VIP 3 meses' },
+  'vip-6': { plan: 'premium', days: 180, amount: money(process.env.MP_PACK_VIP6, 1880), label: 'VIP 6 meses' },
+  'vip-12': { plan: 'premium', days: 365, amount: money(process.env.MP_PACK_VIP12, 3535), label: 'VIP 1 año' },
   'founder-6': { plan: 'founder', days: 180, amount: money(process.env.MP_PACK_FOUNDER6, 1850), label: 'Founder 6 meses' },
   'founder-12': { plan: 'founder', days: 365, amount: money(process.env.MP_PACK_FOUNDER12, 3050), label: 'Founder 1 año' },
 };
