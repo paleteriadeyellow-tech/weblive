@@ -1347,6 +1347,7 @@ export function createRoom({ id, username: account, roomKey, dataDir, giftsById,
     'timer',
     'points',
     'webhook', // RCON / OBS / Streamer.bot / ServerTap (conexión global)
+    'deck', // Deck virtual (teclas del panel / celular)
     // Overlays (Streams / Gifts / Metas / Rankings / Diseño / Batalla / Contador)
     'perrito', 'jarron', 'vaquita', 'marranito', 'corazonLava', 'pelotas',
     'topDonor', 'giftVs', 'batallaVs', 'batallaMeta', 'batallaMvp', 'batallaTop3', 'batallaGiftBall', 'batallaCoinBar',

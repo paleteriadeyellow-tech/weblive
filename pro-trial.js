@@ -21,6 +21,10 @@ const PAY_LEDGERS = [
   { file: path.join(DATA_DIR, 'paypal-payments.json'), key: 'captures' },
 ];
 export const PRO_TRIAL_DAYS = 5;
+// Freno extra: máximo de pruebas desde la misma red (IP) en 30 días (contra scripts con IDs inventados).
+const MAX_PER_IP = 3;
+const IP_WINDOW_MS = 30 * 24 * 3600 * 1000;
+const ipHash = (ip) => (ip ? crypto.createHash('sha256').update(`livecoins-trial-ip:${ip}`).digest('hex').slice(0, 32) : '');
 
 let db = null;
 function load() {
@@ -91,6 +95,7 @@ export function mountProTrialRoutes(app, {
   getDeviceId,
   afterRemoteChange,
   onPlanChanged,
+  clientIp,
 } = {}) {
   const base = String(AUTH_REMOTE || '').replace(/\/+$/, '');
   const safe = (fn) => async (req, res, next) => {
@@ -165,9 +170,13 @@ export function mountProTrialRoutes(app, {
     if (d.claims.some((c) => c.device === device)) {
       return res.status(400).json({ error: 'En esta PC ya se usó una prueba gratis.', reason: 'device_used' });
     }
+    const ipH = ipHash(clientIp ? clientIp(req) : '');
+    if (ipH && d.claims.filter((c) => c.ip === ipH && now - (Number(c.at) || 0) < IP_WINDOW_MS).length >= MAX_PER_IP) {
+      return res.status(400).json({ error: 'Desde esta red ya se usaron varias pruebas gratis.', reason: 'ip_used' });
+    }
 
     // 1) Se registra primero (aunque algo falle después, no queda libre para otra cuenta).
-    const claim = { at: now, userId: String(user.id), username: full.username || '', email: full.email || '', secUid, ttUid, handle, device };
+    const claim = { at: now, userId: String(user.id), username: full.username || '', email: full.email || '', secUid, ttUid, handle, device, ip: ipH };
     d.claims.push(claim);
     save();
     // 2) Activar PRO por 5 días.

@@ -1740,6 +1740,7 @@ mountProTrialRoutes(app, {
   getUserPlan,
   grantProDays,
   markUserTrial: markUserProTrial,
+  clientIp: referrals.clientIp,
   AUTH_REMOTE,
   getRemoteCookie: (id) => remoteCookies.get(id),
   afterRemoteChange: (user) => pullRemotePlan(user),
