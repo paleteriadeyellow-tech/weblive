@@ -367,6 +367,14 @@ export function grantFounderDays(id, days, opts = {}) {
 }
 /** Suma N días de PRO (pago PayPal de $12). Si ya tiene VIP/Founder, los días se suman a ese plan
     (nunca se le baja de plan por comprar el más barato). */
+/** Prueba gratis de PRO: marca la cuenta para que no la vuelva a pedir. */
+export function markUserProTrial(id, at) {
+  const u = users.find((x) => String(x.id) === String(id));
+  if (!u) return false;
+  u.proTrialAt = Number(at) || Date.now();
+  saveUsers();
+  return true;
+}
 export function grantProDays(id, days) {
   const u = users.find((x) => String(x.id) === String(id));
   if (!u) return { ok: false, error: 'cuenta no encontrada' };

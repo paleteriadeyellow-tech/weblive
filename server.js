@@ -35,7 +35,7 @@ import {
   saveDesktopLastLogin, clearDesktopLastLogin, bootstrapDesktopSessionToken, ensureSessionForUser,
   inferDesktopLastLoginFromUsers, getSessionUser, getDesktopLastLoginUser,
   publicEmailFields, setUserVerifiedEmail, syncMirrorVerifiedEmail,
-  setUserKickLink,
+  setUserKickLink, markUserProTrial,
 } from './auth.js';
 import {
   requestLinkEmailCode, verifyLinkEmailCode,
@@ -51,6 +51,7 @@ import { mountPaypalRoutes, hasFounderPayment as paypalFounderPaid } from './pay
 import { mountMercadoPagoRoutes, hasFounderPayment as mpFounderPaid } from './mercadopago.js';
 import * as referrals from './referrals.js';
 import { mountGiftCodeRoutes } from './giftcodes.js';
+import { mountProTrialRoutes } from './pro-trial.js';
 import { mountAgencyRoutes } from './agencies.js';
 import { mountRecargasRoutes } from './recargas.js';
 import { mountTiendaRoutes } from './tienda.js';
@@ -1725,6 +1726,22 @@ referrals.mountReferralRoutes(app, {
   AUTH_REMOTE,
   getRemoteCookie: (id) => remoteCookies.get(id),
   // .exe: tras canjear en la nube, traer el plan nuevo al momento.
+  afterRemoteChange: (user) => pullRemotePlan(user),
+  onPlanChanged: (userId) => {
+    const room = rooms.get(userId);
+    if (room) room.broadcastCaps?.(capsForUser(getUserById(userId)));
+  },
+});
+
+// Prueba gratis de PRO (5 días) para cuentas nuevas: 1 por cuenta de TikTok, por PC y por cuenta.
+mountProTrialRoutes(app, {
+  userFromRequest,
+  getUserById,
+  getUserPlan,
+  grantProDays,
+  markUserTrial: markUserProTrial,
+  AUTH_REMOTE,
+  getRemoteCookie: (id) => remoteCookies.get(id),
   afterRemoteChange: (user) => pullRemotePlan(user),
   onPlanChanged: (userId) => {
     const room = rooms.get(userId);
