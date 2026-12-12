@@ -3930,6 +3930,10 @@ function adminGroupOf(u) {
 function adminUserIsPaid(u) {
   return !!(u && (u.isAdmin || ['premium', 'founder', 'pro'].includes(String(u.plan || '').toLowerCase())));
 }
+// Pagó de verdad desde la app (Mercado Pago / PayPal). No cuenta el plan puesto a mano por el admin.
+function adminUserPaidReal(u) {
+  return !!(u && (u.paidSince || u.paidAt));
+}
 async function loadAdminGroups() {
   try {
     const r = await fetch('/api/admin/groups');
@@ -3947,7 +3951,7 @@ async function loadAdminGroups() {
     _adminGroupsOk = false;
     _adminGroups = [];
   }
-  if (_adminGroupTab !== '__all' && _adminGroupTab !== '__general' && !_adminGroups.some((g) => g.id === _adminGroupTab)) _adminGroupTab = '__all';
+  if (_adminGroupTab !== '__all' && _adminGroupTab !== '__general' && _adminGroupTab !== '__paid' && !_adminGroups.some((g) => g.id === _adminGroupTab)) _adminGroupTab = '__all';
 }
 function setAdminGroupTab(tab) {
   _adminGroupTab = tab;
@@ -3969,6 +3973,7 @@ function renderAdminGroupBar() {
   const custom = _adminGroups.some((g) => g.id === _adminGroupTab);
   bar.innerHTML = chip('__all', 'Todas', _adminUsersCache.length)
     + chip('__general', 'General', count((u) => !adminGroupOf(u)))
+    + chip('__paid', '💳 Pagaron', count((u) => adminUserPaidReal(u)))
     + _adminGroups.map((g) => chip(g.id, (g.emoji ? g.emoji + ' ' : '') + g.name, count((u) => adminGroupOf(u) === g.id))).join('')
     + '<button type="button" class="admin-group-chip is-add" data-agroup-act="new">+ Nueva</button>'
     + (custom ? '<button type="button" class="btn tiny" data-agroup-act="emoji" title="Se muestra junto al número en las tarjetas de lives">Emoji</button><button type="button" class="btn tiny" data-agroup-act="rename">Renombrar</button><button type="button" class="btn tiny" data-agroup-act="delete">Eliminar</button>' : '')
@@ -4127,8 +4132,12 @@ function adminUsersFiltered() {
   const inTab = _adminUsersCache.filter((u) => {
     if (!u) return false;
     if (_adminGroupsOk && _adminGroupTab !== '__all') {
-      const g = adminGroupOf(u);
-      if (_adminGroupTab === '__general' ? g : g !== _adminGroupTab) return false;
+      if (_adminGroupTab === '__paid') {
+        if (!adminUserPaidReal(u)) return false;
+      } else {
+        const g = adminGroupOf(u);
+        if (_adminGroupTab === '__general' ? g : g !== _adminGroupTab) return false;
+      }
     }
     if (_adminGroupsOk && _adminPlanFilter === 'paid' && !adminUserIsPaid(u)) return false;
     if (_adminGroupsOk && _adminPlanFilter === 'free' && adminUserIsPaid(u)) return false;
@@ -4179,11 +4188,14 @@ function renderAdminUsersTable() {
       ? '<span class="badge on">Activa</span>'
       : '<span class="badge off">Pendiente</span>';
     const adminTag = u.isAdmin ? '<span class="u-admin">ADMIN</span>' : '';
-    const plan = u.isAdmin
+    const paidMark = (!u.isAdmin && adminUserPaidReal(u))
+      ? ` <span class="badge prem" title="Pagó desde la app${u.paidProvider ? ' · ' + esc(u.paidProvider) : ''}${u.paidAt ? ' · ' + fmtDateTime(u.paidAt) : ''}">💳</span>`
+      : '';
+    const plan = (u.isAdmin
       ? (u.plan === 'founder'
         ? planBadge(u)
         : '<span class="badge prem">⭐ Premium</span>')
-      : planBadge(u);
+      : planBadge(u)) + paidMark;
     const gamesOn = u.gamesEnabled !== false;
     const gamesBadge = gamesOn
       ? '<span class="badge on" title="Minijuegos activos">🎮 On</span>'

@@ -25,7 +25,7 @@ import {
   registerUser, verifyLogin, renameUsername, createSession, destroySession,
   userFromRequest, getUserByRoomKey, getUserById, getUserByUsername, listUsers, listUsersDetailed,
   isUserActive, setUserActive, touchLogin,
-  getUserPlan, setUserPlan, shiftUserPlanDays, grantPremiumDays, grantProDays, grantFounderDays, isFounderMember, setUserGamesEnabled, isUserGamesEnabled, getUserAllowedGames, setUserAllowedGames, setUserGameAllowed, setUserSpotifyEnabled, isUserSpotifyEnabled, setUserBaileOverlayEnabled, isUserBaileOverlayEnabled, setUserMaxEnabled, isUserMaxEnabled,
+  getUserPlan, setUserPlan, shiftUserPlanDays, grantPremiumDays, grantProDays, grantFounderDays, markPaidPlan, isFounderMember, setUserGamesEnabled, isUserGamesEnabled, getUserAllowedGames, setUserAllowedGames, setUserGameAllowed, setUserSpotifyEnabled, isUserSpotifyEnabled, setUserBaileOverlayEnabled, isUserBaileOverlayEnabled, setUserMaxEnabled, isUserMaxEnabled,
   setUserAdminNotes, setUserAdminGroup, setUsersAdminGroup, clearAdminGroup, setUserDesktopAppVersion,
   getUserBadgesPayload, recordBadgeLive, markBadgeDirectory, markBadgeDesktop, markBadgeGame, markBadgeDailyTop1, setUserManualBadge,
   deleteUser, upsertMirrorUser, updateMirrorPlan, updateMirrorCloudRoomKey,
@@ -1689,6 +1689,7 @@ mountPaypalRoutes(app, {
   referralAcceptedDiscountFor: referrals.acceptedDiscountFor,
   referralFirstPaymentFor: referrals.isFirstReferredPayment,
   onGranted: (userId, granted, meta) => {
+    try { markPaidPlan(userId, meta); } catch {}
     try { referrals.recordPaid(userId, meta); } catch {}
     const room = rooms.get(userId);
     if (room) room.broadcastCaps?.(capsForUser(getUserById(userId)));
@@ -1708,6 +1709,7 @@ mountMercadoPagoRoutes(app, {
   referralAcceptedDiscountFor: referrals.acceptedDiscountFor,
   referralFirstPaymentFor: referrals.isFirstReferredPayment,
   onGranted: (userId, granted, meta) => {
+    try { markPaidPlan(userId, meta); } catch {}
     try { referrals.recordPaid(userId, meta); } catch {}
     const room = rooms.get(userId);
     if (room) room.broadcastCaps?.(capsForUser(getUserById(userId)));

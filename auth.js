@@ -194,8 +194,29 @@ export function listUsersDetailed() {
     googleEmail: String(u.googleEmail || ''),
     credentialLog: Array.isArray(u.credentialLog) ? u.credentialLog.slice(-10) : [],
     adminGroup: String(u.adminGroup || ''),
+    paidSince: (u.paid && Number(u.paid.since)) || 0,
+    paidAt: (u.paid && Number(u.paid.at)) || 0,
+    paidProvider: String((u.paid && u.paid.provider) || ''),
+    paidPlan: String((u.paid && u.paid.plan) || ''),
     n: Number(u.n) || 0,
   }));
+}
+/** Marca que la cuenta consiguió su plan PAGANDO desde la app (Mercado Pago / PayPal).
+    No cambia el plan (eso ya lo hace grant*); solo deja la huella para el panel. */
+export function markPaidPlan(id, meta = {}) {
+  const u = users.find((x) => String(x.id) === String(id));
+  if (!u) return false;
+  const now = Date.now();
+  const p = (u.paid && typeof u.paid === 'object') ? u.paid : {};
+  if (!p.since) p.since = now;
+  p.at = now;
+  if (meta.provider) p.provider = String(meta.provider);
+  if (meta.plan) p.plan = String(meta.plan);
+  if (meta.amount) p.lastAmount = String(meta.amount);
+  if (meta.currency) p.currency = String(meta.currency);
+  u.paid = p;
+  saveUsers();
+  return true;
 }
 export function isUserActive(user) {
   return !!(user && (user.isAdmin || user.active));
