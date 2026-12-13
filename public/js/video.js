@@ -174,6 +174,39 @@ function laneFor(_m) {
   return lanes.active;
 }
 
+const IMG_RE = /\.(gif|png|jpe?g|webp)(\?|$)/i;
+
+/** Suelta el clip precargado (libera memoria/red). */
+function discardWarm(lane) {
+  const w = lane._warm;
+  lane._warm = null;
+  if (w && w.el) {
+    try { w.el.pause(); w.el.removeAttribute('src'); w.el.load(); } catch {}
+  }
+}
+
+/** Precarga (buffer + decode) el PRÓXIMO video de la cola, sin mostrarlo, para que
+    el cambio entre clips sea instantáneo (sin hueco negro ni trabón). */
+function warmNext(lane) {
+  if (studioPreview) return;
+  const nxt = lane.queue[0];
+  const url = nxt && nxt.url ? String(nxt.url) : '';
+  if (!url || IMG_RE.test(url)) { return; } // imágenes cargan solas
+  if (lane._warm && lane._warm.url === url) return;
+  discardWarm(lane);
+  try {
+    const v = document.createElement('video');
+    v.preload = 'auto';
+    v.muted = true;
+    v.playsInline = true;
+    v.setAttribute('playsinline', '');
+    v.setAttribute('muted', '');
+    v.src = url;
+    try { v.load(); } catch {}
+    lane._warm = { url, el: v };
+  } catch { lane._warm = null; }
+}
+
 function queueOn(m) {
   // Webhook toggle: puede cortar / solapar a propósito
   if (m && m.webhookToggle && m.playQueue === false) return false;
@@ -252,6 +285,7 @@ function enqueue(m) {
   // Ya suena algo: con cola ON nunca cortar — solo encolar (Play del panel / regalos).
   if (lane.busy && useQueue) {
     lane.queue.push(m);
+    warmNext(lane); // deja listo el siguiente para que no haya hueco al cambiar
     return;
   }
 
@@ -261,6 +295,7 @@ function enqueue(m) {
     clearLaneTimers(lane);
     lane.busy = false;
     lane.queue = [];
+    discardWarm(lane);
     playOnStage(lane, m, null);
     return;
   }
@@ -279,6 +314,7 @@ function pump(lane) {
     clearLaneTimers(lane);
     pump(lane);
   });
+  warmNext(lane); // precarga el próximo mientras este reproduce
 }
 
 function clearLane(lane) {
@@ -286,6 +322,7 @@ function clearLane(lane) {
   lane.queue = [];
   lane.busy = false;
   clearLaneTimers(lane);
+  discardWarm(lane);
 }
 
 function clearAllQueues() {
@@ -345,8 +382,14 @@ function playOnStage(lane, m, done) {
     const imgMs = maxSec > 0 ? maxSec * 1000 : 8000;
     addTimer(lane, () => { if (alive()) finish(); }, imgMs);
   } else {
-    el = document.createElement('video');
-    el.src = m.url;
+    // Reutiliza el clip ya precargado (warmNext) → arranca al instante, sin hueco.
+    const warm = (lane._warm && lane._warm.url === String(m.url)) ? lane._warm.el : null;
+    if (warm) lane._warm = null;
+    el = warm || document.createElement('video');
+    if (!warm) el.src = m.url;
+    try { delete el.dataset.stopped; } catch {}
+    el.muted = false;
+    el.removeAttribute('muted');
     el.autoplay = true;
     el.playsInline = true;
     el.preload = 'auto';
@@ -547,6 +590,8 @@ function stopStageEl(host) {
 function stopAllStages() {
   stopStageEl(stage);
   stopStageEl(stageGeneral);
+  discardWarm(lanes.active);
+  discardWarm(lanes.general);
 }
 
 function showScreenTest() {

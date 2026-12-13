@@ -17048,6 +17048,16 @@ body.er-text-dragging .er-cell-text {
   width: 7px; height: 7px; border-radius: 50%;
   background: #25f4ee; box-shadow: 0 0 0 2px rgba(37,244,238,.2);
 }
+/* Badge de otra plataforma (multichat). Kick = verde de marca. */
+.panel-live-plat {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 17px; height: 17px; margin-left: 2px; border-radius: 5px;
+  font-weight: 900; font-size: 11px; line-height: 1; flex: none;
+}
+.panel-live-plat--kick {
+  background: #53fc18; color: #0b0e14;
+  box-shadow: 0 0 0 1px rgba(83,252,24,.35), 0 1px 4px rgba(0,0,0,.35);
+}
 
 /* ===== Pantalla de inicio: hero de estado del live + guÃ­a ===== */
 .home-hero {

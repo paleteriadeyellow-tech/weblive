@@ -26,7 +26,7 @@ import {
   userFromRequest, getUserByRoomKey, getUserById, getUserByUsername, listUsers, listUsersDetailed,
   isUserActive, setUserActive, touchLogin,
   getUserPlan, setUserPlan, shiftUserPlanDays, grantPremiumDays, grantProDays, grantFounderDays, markPaidPlan, isFounderMember, setUserGamesEnabled, isUserGamesEnabled, getUserAllowedGames, setUserAllowedGames, setUserGameAllowed, setUserSpotifyEnabled, isUserSpotifyEnabled, setUserBaileOverlayEnabled, isUserBaileOverlayEnabled, setUserMaxEnabled, isUserMaxEnabled,
-  setUserAdminNotes, setUserAdminGroup, setUsersAdminGroup, clearAdminGroup, setUserDesktopAppVersion,
+  setUserAdminNotes, setUserAdminGroup, setUsersAdminGroup, clearAdminGroup, canMoveAdminGroups, setUserDesktopAppVersion,
   getUserBadgesPayload, recordBadgeLive, markBadgeDirectory, markBadgeDesktop, markBadgeGame, markBadgeDailyTop1, setUserManualBadge,
   deleteUser, upsertMirrorUser, updateMirrorPlan, updateMirrorCloudRoomKey,
   setUserPassword, checkUserPassword, destroySessionsForUser,
@@ -927,6 +927,8 @@ function buildPanelLiveItem(userId, st) {
     n: Number(u?.n) || 0,
     // Solo el emoji de su subpestaña, nunca el nombre del grupo: este listado también es público.
     groupEmoji: u?.adminGroup ? adminGroups.emojiOf(u.adminGroup) : '',
+    // Multichat: si tiene Kick vinculado, la tarjeta muestra el icono de Kick (otra plataforma).
+    kick: (u?.kick && u.kick.name) ? { name: String(u.kick.name).slice(0, 60) } : null,
     url: `https://www.tiktok.com/@${encodeURIComponent(tiktok)}/live`,
     badges: badgePayload?.cardBadges || [],
     allBadges: (badgePayload?.badges || []).map((b) => ({
@@ -1653,6 +1655,8 @@ app.get('/api/me', async (req, res) => {
     cloudRoomKey,
     cloudSessionOk: hasRemoteCookie,
     isAdmin: !!user.isAdmin,
+    // Solo jesus puede mover de subpestaña; el panel usa esto para ocultar esa opción al otro admin.
+    canMoveGroups: canMoveAdminGroups(user),
     active: isUserActive(user),
     // caps.plan agrupa Founder con Premium (mismos permisos); aquí va el plan que se muestra y se copia al .exe.
     plan: caps.plan === 'premium' && getUserPlan(fullUser) === 'founder' ? 'founder' : caps.plan,
@@ -3833,6 +3837,7 @@ app.get('/api/admin/groups', requireAdmin, async (req, res) => {
   res.json({ ok: true, groups: adminGroups.list() });
 });
 app.post('/api/admin/groups', express.json(), requireAdmin, async (req, res) => {
+  if (!canMoveAdminGroups(req.user)) return res.status(403).json({ error: 'Solo el admin principal puede gestionar subpestañas.' });
   if (AUTH_REMOTE) {
     if (await proxyAdminToRemote(req, res, '/api/admin/groups', 'POST')) return;
     return adminCloudUnavailable(res);
@@ -3850,6 +3855,7 @@ app.post('/api/admin/groups', express.json(), requireAdmin, async (req, res) => 
   res.json({ ok: true, ...out, groups: adminGroups.list() });
 });
 app.post('/api/admin/user-group', express.json(), requireAdmin, async (req, res) => {
+  if (!canMoveAdminGroups(req.user)) return res.status(403).json({ error: 'Solo el admin principal puede mover cuentas de subpestaña.' });
   if (AUTH_REMOTE) {
     if (await proxyAdminToRemote(req, res, '/api/admin/user-group', 'POST')) return;
     return adminCloudUnavailable(res);

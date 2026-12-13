@@ -10,19 +10,28 @@ addEventListener('resize',fit);fit();
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
 /* dígitos */
+// Estado recordado: solo tocamos el DOM cuando algo cambia de verdad (evita trabones en OBS/Live Studio).
+let lastLow=null,lastEnd=null,lastAdding=null,lastRemoving=null;
 function render(){
   const v=Math.max(0,Math.ceil(rem)),hh=Math.floor(v/3600),mm=Math.floor((v%3600)/60),ss=v%60;
   const str=(hh?String(hh).padStart(2,'0')+':':'')+String(mm).padStart(2,'0')+':'+String(ss).padStart(2,'0');
   if(str!==last){
-    if(str.length!==last.length){dg.innerHTML='';[...str].forEach((c)=>{const e=document.createElement('span');if(c===':')e.className='co';dg.appendChild(e)})}
+    if(str.length!==last.length){dg.innerHTML='';for(const c of str){const e=document.createElement('span');if(c===':')e.className='co';dg.appendChild(e)}}
     // Sin flip WAAPI mientras pending sube/baja: en Live Studio se trababa al sumar.
     const soft=Math.abs(pending)>.05;
-    [...str].forEach((c,i)=>{const e=dg.children[i];if(e.textContent!==c){e.textContent=c;if(!soft&&c!==':')e.animate([{transform:'translateY(-30%)',opacity:.35},{transform:'none',opacity:1}],{duration:150,easing:'ease-out'})}});
+    for(let i=0;i<str.length;i++){const c=str[i],e=dg.children[i];if(e&&e.textContent!==c){e.textContent=c;if(!soft&&c!==':')e.animate([{transform:'translateY(-30%)',opacity:.35},{transform:'none',opacity:1}],{duration:150,easing:'ease-out'})}}
     last=str;
   }
-  pill.classList.toggle('low',rem>0&&rem<10&&Math.abs(pending)<.05);pill.classList.toggle('end',rem<=0&&Math.abs(pending)<.05);
+  const calm=Math.abs(pending)<.05;
+  const low=rem>0&&rem<10&&calm,end=rem<=0&&calm;
+  if(low!==lastLow){pill.classList.toggle('low',low);lastLow=low}
+  if(end!==lastEnd){pill.classList.toggle('end',end);lastEnd=end}
 }
-let tp=performance.now();
+let tp=performance.now(),handEl=hand;
+function setPillState(adding,removing){
+  if(adding!==lastAdding){pill.classList.toggle('adding',adding);lastAdding=adding}
+  if(removing!==lastRemoving){pill.classList.toggle('removing',removing);lastRemoving=removing}
+}
 function loop(now){
   const dt=Math.min(.25,(now-tp)/1000);tp=now;
   if(run&&rem>0)rem=Math.max(0,rem-dt);
@@ -30,15 +39,16 @@ function loop(now){
     const mag=Math.min(Math.abs(pending),Math.max(Math.abs(pending)*(1-Math.exp(-dt*5)),14*dt));
     const s=pending>0?1:-1;
     rem=Math.max(0,rem+s*mag);pending-=s*mag;
-    pill.classList.add('adding');
-    pill.classList.toggle('removing',pending<0||s<0);
+    setPillState(true,pending<0||s<0);
   }else{
     if(pending){rem=Math.max(0,rem+pending);pending=0}
-    pill.classList.remove('adding','removing');
+    setPillState(false,false);
   }
-  // #hand se recrea al cambiar skin (pixel↔normal)
-  const h=document.getElementById('hand');
-  if(h)h.style.transform=`rotate(${(rem%60)*6}deg)`;
+  // #hand se recrea al cambiar skin (pixel↔normal): solo re-buscar si se perdió la referencia.
+  if(!handEl||!handEl.isConnected)handEl=document.getElementById('hand');
+  const h=handEl;
+  // Solo escribir si cambió (pausado = mismo ángulo; no invalidar estilo cada frame)
+  if(h){const rot=`rotate(${(rem%60)*6}deg)`;if(h._lcRot!==rot){h.style.transform=rot;h._lcRot=rot}}
   render();requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);

@@ -63,21 +63,30 @@
   if (!FX) return;
 
   const SKIN_MAP = {
-    neon: 'd-neon',
+    mono: 'd-mono',
+    plata: 'd-mono',
+    night: 'd-night',
+    noche: 'd-night',
+    slate: 'd-slate',
+    pizarra: 'd-slate',
+    mint: 'd-mint',
+    menta: 'd-mint',
     cristal: 'd-glass',
     glass: 'd-glass',
+    minimal: 'd-glass',
     magma: 'd-magma',
     pixel: 'd-pixel',
     arcade: 'd-pixel',
     oro: 'd-gold',
     gold: 'd-gold',
-    cyber: 'd-hud',
-    hud: 'd-hud',
-    pop: 'd-pop',
-    classic: 'd-neon',
-    minimal: 'd-glass',
+    // Diseños retirados (Neón, Cyber, Pop): lo guardado se muestra como Mono.
+    neon: 'd-mono',
+    classic: 'd-mono',
+    cyber: 'd-mono',
+    hud: 'd-mono',
+    pop: 'd-mono',
   };
-  const SKIN_IDS = ['neon', 'cristal', 'magma', 'pixel', 'oro', 'cyber', 'pop'];
+  const SKIN_IDS = ['mono', 'night', 'slate', 'mint', 'cristal', 'magma', 'pixel', 'oro'];
   const ICON_NORMAL = '<svg class="ic" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"><circle cx="24" cy="27" r="16"/><path d="M19 5h10M24 5v6M38 12l3-3"/><path id="hand" d="M24 27V16"/></svg>';
   const ICON_PIXEL = '<svg class="ic" viewBox="0 0 12 12" shape-rendering="crispEdges" fill="currentColor"><rect x="4" y="1" width="4" height="1"/><rect x="3" y="2" width="1" height="1"/><rect x="8" y="2" width="1" height="1"/><rect x="2" y="3" width="1" height="6"/><rect x="9" y="3" width="1" height="6"/><rect x="3" y="9" width="1" height="1"/><rect x="8" y="9" width="1" height="1"/><rect x="4" y="10" width="4" height="1"/><g class="phand" id="hand"><rect x="5.5" y="3" width="1" height="3.5"/></g></svg>';
 
@@ -121,18 +130,14 @@
   }
 
   function normalizeSkin(raw) {
-    const s = String(raw || 'neon').toLowerCase().trim();
-    if (SKIN_MAP[s]) {
+    const s = String(raw || 'mono').toLowerCase().trim();
+    const cls = SKIN_MAP[s];
+    if (cls) {
       for (let i = 0; i < SKIN_IDS.length; i++) {
-        if (SKIN_MAP[SKIN_IDS[i]] === SKIN_MAP[s] || SKIN_IDS[i] === s) return SKIN_IDS[i];
+        if (SKIN_IDS[i] === s || SKIN_MAP[SKIN_IDS[i]] === cls) return SKIN_IDS[i];
       }
-      if (s === 'glass' || s === 'minimal') return 'cristal';
-      if (s === 'arcade') return 'pixel';
-      if (s === 'gold') return 'oro';
-      if (s === 'hud') return 'cyber';
-      if (s === 'classic') return 'neon';
     }
-    return SKIN_IDS.includes(s) ? s : 'neon';
+    return SKIN_IDS.includes(s) ? s : 'mono';
   }
 
   let heldSkin = '';
@@ -152,7 +157,7 @@
       heldSkin = id;
       heldSkinUntil = Date.now() + 800;
     }
-    const cls = SKIN_MAP[id] || 'd-neon';
+    const cls = SKIN_MAP[id] || 'd-mono';
     const alertEl = document.getElementById('alert');
     const icw = document.getElementById('icw');
     const extra = document.getElementById('skin-extra');
@@ -187,9 +192,9 @@
   FX.setTime(0);
   FX.pause();
   try {
-    applyTimerSkin(new URLSearchParams(location.search).get('skin') || 'neon', { force: true });
+    applyTimerSkin(new URLSearchParams(location.search).get('skin') || 'mono', { force: true });
   } catch {
-    applyTimerSkin('neon', { force: true });
+    applyTimerSkin('mono', { force: true });
   }
 
   let ws, reconnectTimer;

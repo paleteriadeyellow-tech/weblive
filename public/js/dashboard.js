@@ -747,6 +747,7 @@ async function loadMe() {
     try { setupAccountUsername(); } catch {}
     window.MY_USER_ID = d.id || d.userId || window.MY_USER_ID || '';
     window.IS_ADMIN = !!d.isAdmin;
+    window.CAN_MOVE_GROUPS = !!d.canMoveGroups; // solo jesus mueve/gestiona subpestañas
     window.MY_PLAN = d.plan || 'free';
     window.MY_PREMIUM_UNTIL = Number(d.premiumUntil) || 0;
     if (typeof d.spotifyEnabled === 'boolean') window.SPOTIFY_ACCESS = d.spotifyEnabled;
@@ -3930,9 +3931,12 @@ function adminGroupOf(u) {
 function adminUserIsPaid(u) {
   return !!(u && (u.isAdmin || ['premium', 'founder', 'pro'].includes(String(u.plan || '').toLowerCase())));
 }
-// Pagó de verdad desde la app (Mercado Pago / PayPal). No cuenta el plan puesto a mano por el admin.
+// Pagó de verdad desde la app (Mercado Pago / PayPal) y aún no se atendió.
+// Al mover de grupo se marca "atendido" (paidClearedAt) y sale de "Pagaron" hasta que vuelva a pagar.
 function adminUserPaidReal(u) {
-  return !!(u && (u.paidSince || u.paidAt));
+  if (!u) return false;
+  const at = Number(u.paidAt || u.paidSince || 0);
+  return at > 0 && at > Number(u.paidClearedAt || 0);
 }
 async function loadAdminGroups() {
   try {
@@ -3971,13 +3975,15 @@ function renderAdminGroupBar() {
   const count = (fn) => _adminUsersCache.filter(fn).length;
   const chip = (id, name, n) => `<button type="button" class="admin-group-chip${_adminGroupTab === id ? ' is-on' : ''}" data-agroup="${esc(id)}">${esc(name)} <span class="admin-group-n">${n}</span></button>`;
   const custom = _adminGroups.some((g) => g.id === _adminGroupTab);
+  // Solo jesus ve las opciones de mover/gestionar subpestañas; el otro admin solo filtra.
+  const canManage = !!window.CAN_MOVE_GROUPS;
   bar.innerHTML = chip('__all', 'Todas', _adminUsersCache.length)
     + chip('__general', 'General', count((u) => !adminGroupOf(u)))
     + chip('__paid', '💳 Pagaron', count((u) => adminUserPaidReal(u)))
     + _adminGroups.map((g) => chip(g.id, (g.emoji ? g.emoji + ' ' : '') + g.name, count((u) => adminGroupOf(u) === g.id))).join('')
-    + '<button type="button" class="admin-group-chip is-add" data-agroup-act="new">+ Nueva</button>'
-    + (custom ? '<button type="button" class="btn tiny" data-agroup-act="emoji" title="Se muestra junto al número en las tarjetas de lives">Emoji</button><button type="button" class="btn tiny" data-agroup-act="rename">Renombrar</button><button type="button" class="btn tiny" data-agroup-act="delete">Eliminar</button>' : '')
-    + adminBulkBarHtml()
+    + (canManage ? '<button type="button" class="admin-group-chip is-add" data-agroup-act="new">+ Nueva</button>' : '')
+    + (canManage && custom ? '<button type="button" class="btn tiny" data-agroup-act="emoji" title="Se muestra junto al número en las tarjetas de lives">Emoji</button><button type="button" class="btn tiny" data-agroup-act="rename">Renombrar</button><button type="button" class="btn tiny" data-agroup-act="delete">Eliminar</button>' : '')
+    + (canManage ? adminBulkBarHtml() : '')
     + `<select class="admin-group-plan" title="Filtrar por plan"><option value="">Todos los planes</option><option value="paid"${_adminPlanFilter === 'paid' ? ' selected' : ''}>De pago</option><option value="free"${_adminPlanFilter === 'free' ? ' selected' : ''}>Gratis</option></select>`;
 }
 function adminBulkBarHtml() {
@@ -3989,11 +3995,11 @@ function adminBulkBarHtml() {
     + '</div>';
 }
 function adminUserCheckHtml(u) {
-  if (!_adminGroupsOk) return '';
+  if (!_adminGroupsOk || !window.CAN_MOVE_GROUPS) return '';
   return `<input type="checkbox" class="admin-user-check" data-id="${esc(u.id)}" title="Marcar para mover"${_adminSelected.has(String(u.id)) ? ' checked' : ''}> `;
 }
 function adminGroupSelectHtml(u) {
-  if (!_adminGroupsOk) return '';
+  if (!_adminGroupsOk || !window.CAN_MOVE_GROUPS) return '';
   const cur = adminGroupOf(u);
   return `<select class="admin-group-select" data-id="${esc(u.id)}" title="Mover a otra subpestaña"><option value="">General</option>${_adminGroups.map((g) => `<option value="${esc(g.id)}"${cur === g.id ? ' selected' : ''}>${esc(g.name)}</option>`).join('')}</select>`;
 }
@@ -7037,19 +7043,20 @@ function tmrSend(op, extra) { send({ action: 'timerControl', op, ...(extra || {}
   });
 
   const TMR_SKINS = [
-    { id: 'neon', name: 'Neón pulso' },
+    { id: 'mono', name: 'Mono plata' },
+    { id: 'night', name: 'Noche' },
+    { id: 'slate', name: 'Pizarra' },
+    { id: 'mint', name: 'Menta' },
     { id: 'cristal', name: 'Cristal' },
     { id: 'magma', name: 'Magma' },
     { id: 'pixel', name: 'Pixel arcade' },
     { id: 'oro', name: 'Oro real' },
-    { id: 'cyber', name: 'Cyber HUD' },
-    { id: 'pop', name: 'Pop' },
   ];
   const tmrSkinIdxOf = (id) => {
     const i = TMR_SKINS.findIndex((s) => s.id === id);
     return i >= 0 ? i : 0;
   };
-  let tmrSkinLocalId = 'neon';
+  let tmrSkinLocalId = 'mono';
   let tmrSkinSwapUntil = 0;
   let tmrSkinSaveTimer = null;
   let tmrSkinPushGen = 0;
@@ -7135,8 +7142,8 @@ function tmrSend(op, extra) { send({ action: 'timerControl', op, ...(extra || {}
     };
   }
   try {
-    tmrSkinLocalId = settings?.timer?.skin || 'neon';
-    if (!TMR_SKINS.some((s) => s.id === tmrSkinLocalId)) tmrSkinLocalId = 'neon';
+    tmrSkinLocalId = settings?.timer?.skin || 'mono';
+    if (!TMR_SKINS.some((s) => s.id === tmrSkinLocalId)) tmrSkinLocalId = 'mono';
     tmrSkinSyncUi(tmrSkinLocalId);
     tmrSkinPushPreview(tmrSkinLocalId);
   } catch {}
@@ -7154,8 +7161,8 @@ function tmrSend(op, extra) { send({ action: 'timerControl', op, ...(extra || {}
         tmrSkinPushPreview(tmrSkinLocalId);
         return;
       }
-      tmrSkinLocalId = settings?.timer?.skin || tmrSkinLocalId || 'neon';
-      if (!TMR_SKINS.some((s) => s.id === tmrSkinLocalId)) tmrSkinLocalId = 'neon';
+      tmrSkinLocalId = settings?.timer?.skin || tmrSkinLocalId || 'mono';
+      if (!TMR_SKINS.some((s) => s.id === tmrSkinLocalId)) tmrSkinLocalId = 'mono';
       tmrSkinSyncUi(tmrSkinLocalId);
       tmrSkinPushPreview(tmrSkinLocalId);
     } catch {}
@@ -34536,6 +34543,7 @@ function renderPanelLives(lives) {
         <span class="panel-live-meta">
           <span class="panel-live-live">LIVE</span>
           <span class="panel-live-viewers"><span class="panel-live-viewers-ic" aria-hidden="true"></span>${viewers}</span>
+          ${l.kick ? `<span class="panel-live-plat panel-live-plat--kick" title="También transmite en Kick${l.kick.name ? ' (@' + esc(l.kick.name) + ')' : ''}" aria-label="También en Kick">K</span>` : ''}
         </span>
       </span>
       <span class="panel-live-side">

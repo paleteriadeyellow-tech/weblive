@@ -39,6 +39,11 @@ function isReservedAdminUsername(name) {
     .filter(Boolean);
   return extra.includes(n);
 }
+/** Solo el admin histórico (jesus) puede mover cuentas entre subpestañas y gestionar las
+    subpestañas. El otro admin (albertoreyesyt) NO ve ni puede usar esa opción. */
+export function canMoveAdminGroups(user) {
+  return !!(user && user.isAdmin) && String(user.username || '').trim().toLowerCase() === ADMIN_USERNAME;
+}
 /** Semilla inicial (solo si el flag aún no existe); el admin puede quitar el acceso después. */
 const SPOTIFY_SEED_USERS = ['albertoyt', 'alee367', 'albertoreyesyt'];
 
@@ -196,6 +201,7 @@ export function listUsersDetailed() {
     adminGroup: String(u.adminGroup || ''),
     paidSince: (u.paid && Number(u.paid.since)) || 0,
     paidAt: (u.paid && Number(u.paid.at)) || 0,
+    paidClearedAt: (u.paid && Number(u.paid.clearedAt)) || 0,
     paidProvider: String((u.paid && u.paid.provider) || ''),
     paidPlan: String((u.paid && u.paid.plan) || ''),
     n: Number(u.n) || 0,
@@ -214,6 +220,7 @@ export function markPaidPlan(id, meta = {}) {
   if (meta.plan) p.plan = String(meta.plan);
   if (meta.amount) p.lastAmount = String(meta.amount);
   if (meta.currency) p.currency = String(meta.currency);
+  delete p.clearedAt; // un pago nuevo reabre la marca aunque el admin la hubiera atendido
   u.paid = p;
   saveUsers();
   return true;
@@ -533,15 +540,28 @@ export function setUserMaxEnabled(id, enabled) {
 
 /** Notas internas del admin (no se muestran al usuario). */
 /** Subpestaña de Admin a la que pertenece la cuenta ('' = General). Solo clasifica: no toca plan ni permisos. */
+/** Mover de grupo = marcar el pago como atendido: sale de "Pagaron" y pierde la 💳.
+    Si vuelve a pagar, markPaidPlan reabre la marca. No borra el historial de pago. */
+function acknowledgePaidOnMove(u) {
+  const prev = (u.paid && typeof u.paid === 'object') ? u.paid.clearedAt : undefined;
+  if (u.paid && typeof u.paid === 'object') u.paid.clearedAt = Date.now();
+  return prev;
+}
+function restorePaidClearedAt(u, prev) {
+  if (!u.paid || typeof u.paid !== 'object') return;
+  if (prev === undefined) delete u.paid.clearedAt; else u.paid.clearedAt = prev;
+}
 export function setUserAdminGroup(id, group) {
   const u = users.find((x) => String(x.id) === String(id));
   if (!u) return false;
   const next = String(group || '').slice(0, 40);
   if (String(u.adminGroup || '') === next) return true;
   const prev = u.adminGroup;
+  const prevCleared = acknowledgePaidOnMove(u);
   if (next) u.adminGroup = next; else delete u.adminGroup;
   if (saveUsers() === false) {
     if (prev === undefined) delete u.adminGroup; else u.adminGroup = prev;
+    restorePaidClearedAt(u, prevCleared);
     return false;
   }
   return true;
@@ -553,11 +573,15 @@ export function setUsersAdminGroup(ids, group) {
   const undo = [];
   for (const u of users) {
     if (!wanted.has(String(u.id)) || String(u.adminGroup || '') === next) continue;
-    undo.push([u, u.adminGroup]);
+    const prevCleared = acknowledgePaidOnMove(u);
+    undo.push([u, u.adminGroup, prevCleared]);
     if (next) u.adminGroup = next; else delete u.adminGroup;
   }
   if (undo.length && saveUsers() === false) {
-    for (const [u, prev] of undo) { if (prev === undefined) delete u.adminGroup; else u.adminGroup = prev; }
+    for (const [u, prev, prevCleared] of undo) {
+      if (prev === undefined) delete u.adminGroup; else u.adminGroup = prev;
+      restorePaidClearedAt(u, prevCleared);
+    }
     return { error: true };
   }
   return { moved: undo.length };
