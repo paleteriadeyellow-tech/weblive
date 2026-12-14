@@ -1,0 +1,152 @@
+/* =====================================================================
+   ADMIN MODERN — rediseño visual del panel de Administración.
+   SOLO estilos, todo scopeado a #view-admin. No cambia markup ni lógica.
+   Usa las variables del tema (--card, --line, --cyan, --tiktok…), así que
+   se adapta solo: morado en el .exe, azul en la web. color-mix con
+   fallbacks para navegadores viejos.
+   Para revertir: quita el <link id="lc-admin-modern"> de index.html.
+   ===================================================================== */
+
+/* ---------- Título ---------- */
+#view-admin .view-title {
+  font-weight: 900;
+  letter-spacing: .2px;
+  background: linear-gradient(90deg, var(--txt, #fff) 0%, color-mix(in srgb, var(--cyan, #8977d5) 72%, var(--txt, #fff)) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+#view-admin .view-sub { color: var(--mut); }
+
+/* ---------- Barra de pestañas: riel segmentado ---------- */
+#view-admin > .subtabs {
+  gap: 4px;
+  padding: 6px;
+  margin-bottom: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--bg2);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .03), 0 6px 20px rgba(0, 0, 0, .25);
+}
+#view-admin > .subtabs .subtab {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--mut);
+  padding: 8px 15px;
+  border-radius: 11px;
+  font-weight: 650;
+  font-size: 12.5px;
+  letter-spacing: .1px;
+  transition: background .18s ease, color .18s ease, transform .12s ease, box-shadow .18s ease;
+}
+#view-admin > .subtabs .subtab:hover {
+  background: rgba(255, 255, 255, .06);
+  background: color-mix(in srgb, var(--cyan) 13%, transparent);
+  color: var(--txt);
+  border-color: transparent;
+  transform: translateY(-1px);
+}
+#view-admin > .subtabs .subtab.active {
+  background: var(--tiktok);
+  color: #fff;
+  border-color: transparent;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .35);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--cyan) 42%, transparent), inset 0 1px 0 rgba(255, 255, 255, .18);
+}
+
+/* ---------- Tarjetas ---------- */
+#view-admin .settings-card {
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--card), #ffffff 4%) 0%, var(--card) 100%);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .34), inset 0 1px 0 rgba(255, 255, 255, .04);
+}
+#view-admin .tts-head h3 { letter-spacing: .3px; }
+#view-admin .tts-sub { color: var(--mut); }
+
+/* ---------- Toolbar + buscador ---------- */
+#view-admin .admin-search {
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+#view-admin .admin-search:focus {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cyan) 20%, transparent);
+  outline: none;
+}
+
+/* ---------- Botón Actualizar / ghost ---------- */
+#view-admin .btn.ghost {
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  transition: background .16s ease, border-color .16s ease, color .16s ease;
+}
+#view-admin .btn.ghost:hover {
+  border-color: var(--cyan);
+  background: color-mix(in srgb, var(--cyan) 13%, transparent);
+  color: var(--txt);
+}
+
+/* ---------- Chips de filtro (subpestañas) ---------- */
+#view-admin .admin-group-chip {
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  padding: 7px 13px;
+  font-weight: 650;
+  transition: background .16s ease, border-color .16s ease, color .16s ease, box-shadow .16s ease;
+}
+#view-admin .admin-group-chip:hover {
+  border-color: var(--cyan);
+  background: color-mix(in srgb, var(--cyan) 11%, transparent);
+  color: var(--txt);
+}
+#view-admin .admin-group-chip.is-on {
+  background: var(--tiktok);
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, .3);
+  box-shadow: 0 5px 14px color-mix(in srgb, var(--cyan) 38%, transparent);
+}
+#view-admin .admin-group-chip.is-add {
+  border-style: dashed;
+  border-color: var(--line);
+  color: var(--mut);
+}
+#view-admin .admin-group-chip .admin-group-n { opacity: .8; }
+
+/* ---------- Selects del panel ---------- */
+#view-admin .admin-group-plan,
+#view-admin .admin-group-select,
+#view-admin .admin-group-bulk-target {
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg2);
+  transition: border-color .16s ease, box-shadow .16s ease;
+}
+#view-admin .admin-group-plan:focus,
+#view-admin .admin-group-select:focus,
+#view-admin .admin-group-bulk-target:focus {
+  border-color: var(--cyan);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cyan) 18%, transparent);
+  outline: none;
+}
+
+/* ---------- Tabla ---------- */
+#view-admin .admin-table thead th {
+  text-transform: uppercase;
+  font-size: 10.5px;
+  letter-spacing: .7px;
+  color: var(--mut);
+  font-weight: 700;
+  border-bottom: 1px solid var(--line);
+  padding-top: 13px;
+  padding-bottom: 13px;
+}
+#view-admin .admin-table tbody tr { transition: background .14s ease; }
+#view-admin .admin-table tbody tr:hover {
+  background: rgba(255, 255, 255, .04);
+  background: color-mix(in srgb, var(--cyan) 7%, transparent);
+}
