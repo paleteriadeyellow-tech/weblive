@@ -3084,6 +3084,7 @@ function handle(type, p) {
     case 'fan': addEvent(`💛 ${p.nickname || p.uniqueId || 'Alguien'} se hizo Fan`, 'ok'); break;
     case 'superfan': break;
     case 'superfanjoin': break;
+    case 'tiktokUserNotFound': toast('TikTok no encuentra el usuario @' + (p?.username || '') + '. Revisa tu @ exacto (¿lo cambiaste? escribe el nuevo).', 'warn'); try { $('username')?.focus(); } catch {} break;
     case 'log':
       addEvent(p.text, p.level === 'ok' ? 'ok' : p.level === 'error' ? 'error' : '');
       break;
@@ -23014,8 +23015,11 @@ function ttsTriggerMatch(text) {
     case 'slash': return s.startsWith('/') ? s.slice(1).trim() : null;
     case 'command': {
       const cmd = (t.command || '!tts').trim();
-      if (cmd && s.toLowerCase().startsWith(cmd.toLowerCase())) return s.slice(cmd.length).trim();
-      return null;
+      if (!cmd || !s.toLowerCase().startsWith(cmd.toLowerCase())) return null;
+      const rest = s.slice(cmd.length);
+      // «!tts» no vale para «!ttsss hola»: tras un comando que acaba en letra/número va espacio o fin.
+      if (rest && /[\p{L}\p{N}_]$/u.test(cmd) && !/^\s/.test(rest)) return null;
+      return rest.trim();
     }
     default: return s;
   }
@@ -24322,24 +24326,55 @@ async function ttsSpeak(p, force = false) {
 }
 
 /* Eventos */
-function ttsOnFollow(p) {
+// Igual que el chat: si el panel está abierto en 2 sitios (.exe + navegador/OBS), solo uno lee.
+const ttsLikeBank = new Map();     // usuario -> likes acumulados (TikTok manda los likes en tandas de ~15)
+const ttsFollowReadAt = new Map(); // usuario -> última vez que se leyó su follow (anti spam follow/unfollow)
+const TTS_FOLLOW_REPEAT_MS = 10 * 60 * 1000;
+function ttsEventUserKey(p) {
+  return ttsNormUser(p?.uniqueId) || ttsNormUser(p?.nickname) || '';
+}
+async function ttsEventClaim(key) {
+  try { return await ttsTryClaimAsync('ev:' + key); } catch { return true; }
+}
+async function ttsOnFollow(p) {
   const t = settings?.tts; if (!t || !t.enabled || !t.readFollow) return;
   if (!ttsAllowedUser(p)) return;
+  const uk = ttsEventUserKey(p);
+  if (uk) {
+    const now = Date.now();
+    if (now - (ttsFollowReadAt.get(uk) || 0) < TTS_FOLLOW_REPEAT_MS) return;
+    ttsFollowReadAt.set(uk, now);
+    if (ttsFollowReadAt.size > 3000) ttsFollowReadAt.clear();
+  }
+  if (!(await ttsEventClaim('follow:' + (uk || p?.nickname || '')))) return;
   const user = speakEmojis(p.nickname) || 'amigo';
   const msg = (t.followMsg || 'Hola {user}, gracias por seguirme').replace(/\{user\}/gi, user);
   ttsSpeakTextForUser(msg, p.uniqueId || p.nickname, p.nickname);
 }
-function ttsOnShare(p) {
+async function ttsOnShare(p) {
   const t = settings?.tts; if (!t || !t.enabled || !t.readShare) return;
   if (!ttsAllowedUser(p)) return;
+  // La marca dura 90 s: también evita leer 10 veces seguidas al que comparte en bucle.
+  if (!(await ttsEventClaim('share:' + (ttsEventUserKey(p) || p?.nickname || '')))) return;
   ttsSpeakTextForUser(`${speakEmojis(p.nickname) || 'Alguien'} compartió el live`, p.uniqueId || p.nickname, p.nickname);
 }
-function ttsOnLike(p) {
+async function ttsOnLike(p) {
   const t = settings?.tts; if (!t || !t.enabled || !t.readTaptap) return;
   if (!ttsAllowedUser(p)) return;
   const n = +p.count || 0;
-  if (n < (+t.taptapMin || 100)) return;
-  ttsSpeakTextForUser(`${speakEmojis(p.nickname) || 'Alguien'} envió ${n} Tap Tap`, p.uniqueId || p.nickname, p.nickname);
+  if (n <= 0) return;
+  // TikTok manda los likes en tandas pequeñas: se acumulan por usuario y se lee al cruzar el mínimo
+  // (100, 200, 300…). Antes se comparaba cada tanda sola con el mínimo y casi nunca se leía.
+  const min = Math.max(1, +t.taptapMin || 100);
+  const uk = ttsEventUserKey(p) || '_anon';
+  const prev = ttsLikeBank.get(uk) || 0;
+  const total = prev + n;
+  if (ttsLikeBank.size > 5000) ttsLikeBank.clear();
+  ttsLikeBank.set(uk, total);
+  if (Math.floor(total / min) <= Math.floor(prev / min)) return;
+  const reached = Math.floor(total / min) * min;
+  if (!(await ttsEventClaim(`like:${uk}:${reached}`))) return;
+  ttsSpeakTextForUser(`${speakEmojis(p.nickname) || 'Alguien'} envió ${reached} Tap Tap`, p.uniqueId || p.nickname, p.nickname);
 }
 function ttsOnGift(p) {
   const t = settings?.tts; if (!t) return;
@@ -24354,7 +24389,13 @@ function ttsOnGift(p) {
     if (!ttsAllowedUser(p)) return;
     const name = p.giftName || 'un regalo';
     const qty = +p.repeatCount || 1;
-    ttsSpeakTextForUser(`${speakEmojis(p.nickname) || 'Alguien'} envió ${name}${qty > 1 ? ' x' + qty : ''}`, p.uniqueId || p.nickname, p.nickname);
+    const key = p.msgId
+      ? 'gift:m:' + p.msgId
+      : `gift:${ttsEventUserKey(p)}:${p.giftId || name}:${p.groupId || ''}:${qty}`;
+    void ttsEventClaim(key).then((ok) => {
+      if (!ok) return;
+      ttsSpeakTextForUser(`${speakEmojis(p.nickname) || 'Alguien'} envió ${name}${qty > 1 ? ' x' + qty : ''}`, p.uniqueId || p.nickname, p.nickname);
+    });
   }
 }
 

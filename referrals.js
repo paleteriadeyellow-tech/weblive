@@ -35,6 +35,9 @@ export const REWARDS = {
   premium: num(process.env.REF_COINS_VIP, 300),
   founder: num(process.env.REF_COINS_FOUNDER, 300),
 };
+// Modelo nuevo: cada N amigos que paguen = 1 mes de VIP gratis (repetible, se activa cuando quieran).
+export const FRIENDS_PER_MONTH = num(process.env.REF_FRIENDS_PER_MONTH, 3) || 3;
+export const FREE_MONTH_DAYS = num(process.env.REF_FREE_MONTH_DAYS, 30) || 30;
 // % de descuento del amigo en su primer pago mensual de PRO o VIP.
 export const DISCOUNT_PCT = Math.min(90, num(process.env.REF_DISCOUNT_PCT, 10));
 // Coins por 1 día de cada plan.
@@ -86,11 +89,32 @@ function load() {
       console.error('[referrals] referrals.json no se pudo leer; copia en', aside);
     }
   }
-  if (!db) db = { users: {}, codes: {}, orders: {}, paidEmails: {}, ips: {} };
+  if (!db) db = { users: {}, codes: {}, orders: {}, paidEmails: {}, ips: {}, modelV2: true };
   if (!db.orders) db.orders = {};
   if (!db.paidEmails) db.paidEmails = {};
   if (!db.ips) db.ips = {};
+  if (!db.modelV2) migrateToMonths(db);
   return db;
+}
+/** Amigos de una cuenta que ya pagaron y SÍ cuentan (no bloqueados por anti-abuso/reembolso). */
+function countPaidFriends(d, ownerId) {
+  let n = 0;
+  for (const x of Object.values(d.users)) {
+    if (String(x.referredBy) === String(ownerId) && x.rewarded && !x.rewardBlocked) n++;
+  }
+  return n;
+}
+/** Migración ÚNICA al modelo de meses VIP: se corre una vez al arrancar, ANTES de que lleguen
+    pagos nuevos. Cada cuenta conserva su progreso, pero sus amigos ya pagados NO regalan meses
+    retroactivos (baseline = floor(pagados / N)). Las cuentas nuevas nacen con baseline 0. */
+function migrateToMonths(d) {
+  for (const [id, e] of Object.entries(d.users)) {
+    if (!e) continue;
+    if (e.monthsBaseline === undefined) e.monthsBaseline = Math.floor(countPaidFriends(d, id) / FRIENDS_PER_MONTH);
+    if (e.monthsActivated === undefined) e.monthsActivated = 0;
+  }
+  d.modelV2 = true;
+  try { save(); } catch {}
 }
 function save() {
   fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -131,7 +155,7 @@ function entry(userId) {
   if (!e) {
     let code = randomCode();
     while (d.codes[code]) code = randomCode();
-    e = { code, coins: 0, pending: [], referredBy: '', referredAt: 0, firstPaidAt: 0, rewarded: false, log: [] };
+    e = { code, coins: 0, pending: [], referredBy: '', referredAt: 0, firstPaidAt: 0, rewarded: false, monthsBaseline: 0, monthsActivated: 0, log: [] };
     d.users[id] = e;
     d.codes[code] = id;
     save();
@@ -353,15 +377,28 @@ export function recordPaid(userId, meta = {}) {
     save();
     return;
   }
+  // Modelo nuevo: el amigo cuenta AL INSTANTE para el mes gratis del que invita (ya quedó
+  // e.rewarded = true arriba). No se dan Coins. El conteo se deriva en ownerStats().
   const plan = String(meta.plan || 'premium');
-  const coins = REWARDS[plan] ?? REWARDS.premium;
-  e.rewardCoins = coins;
+  e.rewardCoins = 0;
+  e.paidPlan = plan;
   save();
-  if (coins <= 0) return;
   const o = entry(e.referredBy);
-  o.pending.push({ coins, from: String(userId), ref, at: Date.now(), until: Date.now() + HOLD_DAYS * DAY_MS });
-  addLog(o, 0, `en-espera:${coins}:${userId}:${plan}`);
+  addLog(o, 0, `amigo-pago:${userId}:${plan}`);
   save();
+}
+
+/** Progreso del que invita hacia meses VIP gratis (se deriva de sus amigos que ya pagaron). */
+function ownerStats(ownerId) {
+  const d = load();
+  const e = entry(ownerId);
+  const paid = countPaidFriends(d, ownerId);
+  // El baseline ya quedó sembrado por la migración (cuentas viejas) o en 0 (cuentas nuevas).
+  const baseline = Math.max(0, Number(e.monthsBaseline) || 0);
+  const earned = Math.floor(paid / FRIENDS_PER_MONTH);
+  const activated = Math.max(0, Number(e.monthsActivated) || 0);
+  const available = Math.max(0, earned - baseline - activated);
+  return { paid, earned, activated, baseline, available, progress: paid % FRIENDS_PER_MONTH, per: FRIENDS_PER_MONTH };
 }
 
 /** Qué plan puede canjear: el que ya tiene (no se le baja ni se le pisan días), o PRO/VIP si es Gratis. */
@@ -383,33 +420,35 @@ function summary(user, deps) {
     .filter(([, x]) => String(x.referredBy) === String(user.id))
     .map(([id, x]) => {
       const u = deps.getUserById ? deps.getUserById(id) : null;
-      const wait = e.pending.find((p) => String(p.from) === id);
       return {
         username: (u && u.username) || 'cuenta borrada',
         at: x.referredAt || 0,
-        status: x.rewardBlocked ? 'blocked' : x.rewarded ? (wait ? 'pending' : 'paid') : 'joined',
-        coins: x.rewarded ? (Number(x.rewardCoins) || 0) : 0,
-        until: wait ? wait.until : 0,
+        // paid = ya pagó y cuenta para el mes; blocked = misma persona/red (no cuenta); joined = aún no paga.
+        status: x.rewardBlocked ? 'blocked' : x.rewarded ? 'paid' : 'joined',
       };
     })
     .sort((a, b) => b.at - a.at);
   const refUser = e.referredBy && deps.getUserById ? deps.getUserById(e.referredBy) : null;
+  const st = ownerStats(user.id);
   return {
     ok: true,
     code: e.code,
+    // Modelo de meses VIP gratis.
+    perMonth: st.per,              // amigos que paguen por cada mes gratis (3)
+    progress: st.progress,         // cuántos lleva en el ciclo actual (0..per-1)
+    paidFriends: st.paid,          // total de amigos que han pagado (válidos)
+    monthsAvailable: st.available, // meses VIP listos para activar
+    freeMonthDays: FREE_MONTH_DAYS,
+    // Coins viejos: solo para el canje de gracia (nadie pierde lo que ya tenía). Lo nuevo no da Coins.
     coins: Number(e.coins) || 0,
-    pendingCoins: e.pending.reduce((n, p) => n + (Number(p.coins) || 0), 0),
-    nextRelease: e.pending.reduce((m, p) => (!m || p.until < m ? p.until : m), 0),
-    holdDays: HOLD_DAYS,
-    link: `${publicBase()}/i/${e.code}`,
-    rewards: REWARDS,
     dayCost: DAY_COST,
+    redeem: redeemOptions(user, deps.getUserPlan),
+    link: `${publicBase()}/i/${e.code}`,
     discountPct: DISCOUNT_PCT,
     referredBy: e.referredBy ? ((refUser && refUser.username) || 'una cuenta') : '',
     myDiscountPct: discountFor(user.id),
     discountBlocked: !!(e.referredBy && !e.firstPaidAt && netConflict(user.id)),
     canEnterCode: !e.referredBy && !hasPaidBefore(user.id, user.email),
-    redeem: redeemOptions(user, deps.getUserPlan),
     friends,
   };
 }
@@ -612,6 +651,38 @@ export function mountReferralRoutes(app, {
     }
   }));
 
+  // Activar un mes de VIP gratis (3 amigos que pagaron = 1 mes). Corre desde que lo activan.
+  const activating = new Set();
+  app.post('/api/referrals/activate', express.json(), safe(async (req, res) => {
+    if (base) return proxy(req, res, '/api/referrals/activate', 'POST');
+    const user = me(req, res);
+    if (!user) return;
+    if (!grantPremiumDays) return res.status(503).json({ error: 'Activación no disponible.' });
+    if (activating.has(user.id)) return res.status(429).json({ error: 'Espera, ya se está activando.' });
+    activating.add(user.id);
+    try {
+      const st = ownerStats(user.id);
+      if (st.available < 1) return res.status(400).json({ error: 'Aún no tienes un mes VIP para activar.' });
+      // Se sube el contador PRIMERO; si dar los días falla, se revierte.
+      const e = entry(user.id);
+      e.monthsActivated = (Number(e.monthsActivated) || 0) + 1;
+      save();
+      let granted = null;
+      try { granted = grantPremiumDays(user.id, FREE_MONTH_DAYS); } catch (err) { granted = { ok: false, error: err && err.message }; }
+      if (!granted || granted.ok === false || granted.skipped) {
+        e.monthsActivated = Math.max(0, (Number(e.monthsActivated) || 1) - 1);
+        save();
+        return res.status(400).json({ error: (granted && granted.error) || 'No se pudo activar ahora. Intenta de nuevo.' });
+      }
+      addLog(e, 0, `mes-vip-activado:${FREE_MONTH_DAYS}d`);
+      save();
+      try { if (onPlanChanged) onPlanChanged(user.id); } catch {}
+      res.json({ ...summary(getUserById ? (getUserById(user.id) || user) : user, deps), granted });
+    } finally {
+      activating.delete(user.id);
+    }
+  }));
+
   // Admin: ver quién invitó a quién y ajustar Coins a mano.
   const admin = requireAdmin || ((req, res) => res.status(403).json({ error: 'Solo admin.' }));
   app.get('/api/admin/referrals/ip-check', admin, safe((req, res) => {
@@ -632,11 +703,37 @@ export function mountReferralRoutes(app, {
       pendingCoins: (x.pending || []).reduce((n, p) => n + (Number(p.coins) || 0), 0),
       referredBy: x.referredBy ? name(x.referredBy) : '',
       paid: !!x.firstPaidAt,
+      counts: !!(x.referredBy && x.rewarded && !x.rewardBlocked), // este amigo SÍ cuenta para el mes de quien lo invitó
       blocked: x.rewardBlocked || '',
+      paidFriends: countPaidFriends(d, id),
+      monthsAvailable: ownerStats(id).available,
       friends: Object.values(d.users).filter((y) => String(y.referredBy) === id).length,
       log: (x.log || []).slice(0, 10),
     })).filter((r) => r.coins || r.pendingCoins || r.referredBy || r.friends);
     res.json({ ok: true, rows });
+  }));
+
+  // Reembolso/contracargo: dejar de contar (o volver a contar) a un amigo para el mes de quien lo invitó.
+  // Reversa en el acto el avance del modelo «al instante». No toca bloqueos de anti-abuso (correo/red).
+  app.post('/api/admin/referrals/uncount', express.json(), admin, safe(async (req, res) => {
+    if (base) return proxy(req, res, '/api/admin/referrals/uncount', 'POST');
+    const id = String((req.body && req.body.userId) || '');
+    const count = !!(req.body && req.body.count);
+    const d = load();
+    const e = d.users[id];
+    if (!id || !e) return res.status(400).json({ error: 'Cuenta no encontrada.' });
+    if (!e.referredBy) return res.status(400).json({ error: 'Esta cuenta no entró con un código de invitación.' });
+    if (count) {
+      // Volver a contar: solo si estaba quitado por reembolso (no revive bloqueos de anti-abuso).
+      if (e.rewardBlocked && e.rewardBlocked !== 'reembolso') return res.status(400).json({ error: `No cuenta por anti-abuso (${e.rewardBlocked}); eso no se revierte aquí.` });
+      e.rewarded = true;
+      e.rewardBlocked = '';
+    } else {
+      e.rewarded = true;
+      e.rewardBlocked = 'reembolso';
+    }
+    save();
+    res.json({ ok: true, counts: !!(e.rewarded && !e.rewardBlocked), blocked: e.rewardBlocked || '' });
   }));
   // Ajuste manual (p. ej. quitar Coins de un amigo que pidió reembolso). Quita primero de los en espera.
   app.post('/api/admin/referrals/adjust', express.json(), admin, safe(async (req, res) => {

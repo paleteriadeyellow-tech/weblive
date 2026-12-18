@@ -7,7 +7,7 @@
   <title>Livecoins · Panel TikTok</title>
   <script>try { if (window.desktopAPI?.isDesktop || window.__LIVECOINS_DESKTOP__ || window.__LIVECOINS_PC_BUILD__) document.documentElement.classList.add('is-desktop'); } catch (e) {}</script>
   <link rel="stylesheet" href="/css/dashboard.css?v=sov20-g2" />
-  <link rel="stylesheet" href="/css/referrals.css?v=ref13" />
+  <link rel="stylesheet" href="/css/referrals.css?v=ref18" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@700;800;900&family=Rubik:wght@700;800;900&display=swap" rel="stylesheet">
@@ -256,6 +256,18 @@
       <main>
         <!-- ===== VISTA: INICIO (comunidad) ===== -->
         <section class="view active" id="view-panel">
+          <!-- Banner publicitario: invita amigos y gana meses de Plan Premium (abre la pestaña Invita y gana) -->
+          <style>
+            .lc-ref-ad { position:relative; display:block; width:calc(100% - 16px); max-width:1224px; box-sizing:border-box; margin:0 auto 22px; padding:0;
+              border:0; border-radius:0; overflow:visible; cursor:pointer; background:transparent; font:inherit;
+              aspect-ratio:1959 / 447; transition:transform .15s ease, filter .15s ease; }
+            .lc-ref-ad:hover { transform:translateY(-2px); filter:drop-shadow(0 14px 26px rgba(0,0,0,.5)); }
+            .lc-ref-ad img { display:block; width:100%; height:100%; object-fit:contain; }
+          </style>
+          <button type="button" class="lc-ref-ad" data-home-nav="invita" aria-label="Invita amigos y gana meses de Plan Premium gratis">
+            <img src="/img/home/referidos-flyer.webp?v=1" alt="Invita 3 amigos que contraten un plan y gana 1 mes de Plan Premium gratis" width="1959" height="447" loading="lazy" decoding="async" draggable="false" />
+          </button>
+
           <!-- Portada de la tienda de diamantes Free Fire (abre la pestaña Diamantes Free Fire) -->
           <style>
             .ff-promo { position:relative; display:block; width:calc(100% - 16px); max-width:1224px; box-sizing:border-box; margin:0 auto 22px; padding:0;
@@ -11641,7 +11653,7 @@
   <script src="/js/account-email.js?v=dockmail1"></script>
   <script src="/js/camera-frames.js?v=mcf4"></script>
   <script src="/js/dashboard.js?v=sov64pcfcgbmnep-t3-flg1-mc2"></script>
-  <script src="/js/referrals-view.js?v=ref12"></script>
+  <script src="/js/referrals-view.js?v=ref13"></script>
   <script src="/js/editor-rapido.js?v=er92"></script>
   <script src="/js/image-editor.js?v=iedgames4"></script>
 </body>

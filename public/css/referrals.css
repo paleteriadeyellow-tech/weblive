@@ -221,3 +221,53 @@ html body main #view-planes .ipp-giftcode-btn:disabled { opacity: .5; cursor: wa
 .mc-act-row.is-plan-paused > .mc-act-col:not(.mc-act-col-actions) { opacity: .45; }
 .mc-act-row.is-plan-paused .acc-plan-paused { opacity: 1; }
 .gm-limit-note { margin: 0 0 10px; }
+
+/* Prueba gratis de PRO (5 días) */
+html body main #view-planes .ipp-trial, html body main #view-panel .ipp-trial { display: flex; align-items: center; gap: 12px; width: 100%; margin: 12px 0 4px; padding: 12px 16px; border-radius: 14px; border: 1px solid rgba(123, 92, 255, .6); background: linear-gradient(135deg, rgba(123, 92, 255, .24), rgba(123, 92, 255, .08)); color: #e9e9ee; font-size: 14px; line-height: 1.4; box-sizing: border-box; }
+html body main #view-planes .ipp-trial[hidden], html body main #view-panel .ipp-trial[hidden] { display: none; }
+html body main #view-planes .ipp-trial-ico, html body main #view-panel .ipp-trial-ico { font-size: 22px; }
+html body main #view-planes .ipp-trial-txt, html body main #view-panel .ipp-trial-txt { flex: 1; }
+html body main #view-planes .ipp-trial-txt b, html body main #view-panel .ipp-trial-txt b { color: #fff; }
+html body main #view-planes .ipp-trial-btn, html body main #view-panel .ipp-trial-btn { flex: none; height: 36px; padding: 0 16px; border: 0; border-radius: 10px; background: #7b5cff; color: #fff; font: inherit; font-weight: 800; cursor: pointer; white-space: nowrap; box-shadow: 0 6px 16px -6px #7b5cffaa; }
+html body main #view-planes .ipp-trial-btn:hover, html body main #view-panel .ipp-trial-btn:hover { filter: brightness(1.1); }
+html body main #view-planes .ipp-trial-btn:disabled, html body main #view-panel .ipp-trial-btn:disabled { opacity: .6; cursor: default; }
+
+/* Popup de promoción: prueba PRO gratis (sale al entrar hasta que la activen) */
+.lc-trial-pop { position: fixed; inset: 0; z-index: 9000; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(8, 8, 12, .72); backdrop-filter: blur(4px); animation: lcTrialFade .25s ease; }
+.lc-trial-pop-card { position: relative; width: 100%; max-width: 440px; border-radius: 20px; overflow: hidden; background: #1f1f23; border: 1px solid rgba(123, 92, 255, .55); box-shadow: 0 30px 80px -20px rgba(123, 92, 255, .55), 0 10px 30px rgba(0, 0, 0, .5); color: #e9e9ee; font-family: inherit; animation: lcTrialPop .32s cubic-bezier(.2, .9, .3, 1.2); }
+.lc-trial-pop-x { position: absolute; top: 10px; right: 10px; z-index: 2; width: 32px; height: 32px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .35); color: #fff; font-size: 22px; line-height: 1; cursor: pointer; }
+.lc-trial-pop-x:hover { background: rgba(0, 0, 0, .55); }
+.lc-trial-pop-hero { position: relative; padding: 26px 24px 22px; overflow: hidden; background: radial-gradient(120% 140% at 100% 0%, #a48bff 0%, #7b5cff 38%, #3d2a8f 75%, #24204a 100%); }
+.lc-trial-pop-hero::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(115deg, rgba(255, 255, 255, .05) 0 2px, transparent 2px 14px); pointer-events: none; }
+.lc-trial-pop-tag { display: inline-block; padding: 4px 10px; border-radius: 999px; background: rgba(255, 255, 255, .18); font-size: 11px; font-weight: 800; letter-spacing: .08em; color: #fff; }
+.lc-trial-pop-big { display: flex; align-items: center; gap: 12px; margin-top: 12px; color: #fff; }
+.lc-trial-pop-big b { font-size: 88px; line-height: .85; font-weight: 900; text-shadow: 0 6px 24px rgba(0, 0, 0, .35); }
+.lc-trial-pop-big span { font-size: 24px; line-height: 1.05; font-weight: 900; letter-spacing: .02em; }
+.lc-trial-pop-rocket { position: absolute; right: 22px; bottom: 14px; font-size: 64px; transform: rotate(-8deg); filter: drop-shadow(0 8px 16px rgba(0, 0, 0, .35)); animation: lcTrialFloat 2.6s ease-in-out infinite; }
+.lc-trial-pop-body { padding: 20px 24px 22px; }
+.lc-trial-pop-body h3 { margin: 0 0 12px; font-size: 19px; font-weight: 800; color: #fff; }
+.lc-trial-pop-body ul { margin: 0 0 12px; padding: 0; list-style: none; display: grid; gap: 8px; }
+.lc-trial-pop-body li { position: relative; padding-left: 26px; font-size: 14px; color: #d6d6de; }
+.lc-trial-pop-body li::before { content: '✓'; position: absolute; left: 0; top: -1px; width: 18px; height: 18px; border-radius: 50%; background: rgba(123, 92, 255, .25); color: #b8a6ff; font-size: 12px; font-weight: 900; display: flex; align-items: center; justify-content: center; }
+.lc-trial-pop-note { margin: 0 0 18px; font-size: 12.5px; color: #9a9aa6; line-height: 1.4; }
+.lc-trial-pop-btns { display: flex; gap: 10px; }
+.lc-trial-pop-later { flex: none; height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid #3a3a42; background: transparent; color: #c9c9d1; font: inherit; font-weight: 700; cursor: pointer; }
+.lc-trial-pop-later:hover { background: rgba(255, 255, 255, .05); }
+.lc-trial-pop-go { flex: 1; height: 44px; border: 0; border-radius: 12px; background: #7b5cff; color: #fff; font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; box-shadow: 0 10px 24px -8px #7b5cffcc; }
+.lc-trial-pop-go:hover { filter: brightness(1.1); }
+@keyframes lcTrialFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes lcTrialPop { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes lcTrialFloat { 0%, 100% { transform: rotate(-8deg) translateY(0); } 50% { transform: rotate(-8deg) translateY(-8px); } }
+@media (max-width: 480px) { .lc-trial-pop-big b { font-size: 70px; } .lc-trial-pop-rocket { font-size: 48px; } }
+
+/* ---- Modelo de meses VIP gratis (3 amigos = 1 mes) ---- */
+#view-invita .rf-wallet.rf-ready { border-color: rgba(244, 201, 90, .55); background: linear-gradient(160deg, rgba(244, 201, 90, .12), transparent 60%), #18181d; }
+#view-invita .rf-activate {
+  align-self: stretch; margin-top: 10px; padding: 12px 16px; font-size: 14.5px; font-weight: 800;
+  background: linear-gradient(135deg, var(--rf-gold, #f4c95a), #e8a93a); color: #2a1e04;
+  box-shadow: 0 6px 18px rgba(244, 201, 90, .25); animation: rfPulse 1.8s ease-in-out infinite;
+}
+#view-invita .rf-activate:hover { filter: brightness(1.05); }
+@keyframes rfPulse { 0%, 100% { box-shadow: 0 6px 18px rgba(244, 201, 90, .22); } 50% { box-shadow: 0 6px 26px rgba(244, 201, 90, .42); } }
+#view-invita .rf-strip.rf-oldcoins { border-color: rgba(244, 201, 90, .4); background: rgba(244, 201, 90, .06); }
+#view-invita .rf-strip.rf-oldcoins .rf-btn { white-space: nowrap; }

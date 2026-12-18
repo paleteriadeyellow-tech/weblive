@@ -34,19 +34,16 @@
     return `Descarga Livecoins (app de PC) y al crear tu cuenta pon mi código ${d.code}: tienes ${d.discountPct}% de descuento en tu primer mes. ${d.link}`;
   }
 
-  // Siguiente meta: el canje más barato que puede hacer (PRO si se puede, si no VIP).
-  function nextGoal(d) {
-    const plan = (d.redeem || []).includes('pro') ? 'pro' : (d.redeem || [])[0] || 'pro';
-    return { plan, cost: d.dayCost[plan] };
-  }
-
-  // Botón «Invita y gana» de arriba: muestra los Coins (disponibles + en espera) si tiene.
+  // Botón «Invita y gana» de arriba: muestra meses VIP listos, o el progreso hacia el siguiente.
   function updateTopBtn() {
     const el = document.getElementById('refTopCoins');
     if (!el) return;
-    const total = data ? (Number(data.coins) || 0) + (Number(data.pendingCoins) || 0) : 0;
-    el.hidden = !(total > 0);
-    el.textContent = total > 0 ? `🪙 ${fmt(total)}` : '';
+    const m = data ? (Number(data.monthsAvailable) || 0) : 0;
+    const prog = data ? (Number(data.progress) || 0) : 0;
+    const per = data ? (Number(data.perMonth) || 3) : 3;
+    if (m > 0) { el.hidden = false; el.textContent = `🎁 ${m} mes${m === 1 ? '' : 'es'}`; }
+    else if (data && (prog > 0 || (Number(data.paidFriends) || 0) > 0)) { el.hidden = false; el.textContent = `🎁 ${prog}/${per}`; }
+    else { el.hidden = true; el.textContent = ''; }
   }
   function goInvita() {
     const nav = document.querySelector('.nav-item[data-view="invita"]');
@@ -63,23 +60,26 @@
       return;
     }
     const d = data;
-    const goal = nextGoal(d);
-    const pct = Math.min(100, Math.round(((d.coins % goal.cost) / goal.cost) * 100));
-    const canDays = (plan) => Math.floor(d.coins / d.dayCost[plan]);
-    const anyRedeem = (d.redeem || []).some((p) => canDays(p) >= 1);
-    const missing = goal.cost - (d.coins % goal.cost);
+    const per = Number(d.perMonth) || 3;
+    const prog = Math.max(0, Number(d.progress) || 0);
+    const avail = Math.max(0, Number(d.monthsAvailable) || 0);
+    const paidF = Number(d.paidFriends) || 0;
+    const days = Number(d.freeMonthDays) || 30;
+    const missing = Math.max(0, per - prog);
+    const pct = Math.min(100, Math.round((prog / per) * 100));
     const friends = d.friends || [];
-
-    const maxReward = Math.max(d.rewards.pro, d.rewards.premium, d.rewards.founder);
-    const paidN = friends.filter((f) => f.status === 'paid' || f.status === 'pending').length;
+    const paidN = friends.filter((f) => f.status === 'paid').length;
     const initial = (u) => esc(String(u || '?').replace(/^@/, '').charAt(0).toUpperCase() || '?');
+
+    const oldCoins = Number(d.coins) || 0;
+    const canRedeem = oldCoins > 0 && (d.redeem || []).some((p) => Math.floor(oldCoins / d.dayCost[p]) >= 1);
 
     body.innerHTML = `
       <section class="rf-hero">
         <div class="rf-hero-txt">
           <span class="rf-kicker">Programa de invitados</span>
-          <h2>Comparte Livecoins y <em>gana días gratis</em></h2>
-          <p>Tu amigo ahorra <b>${d.discountPct}%</b> en su primer mes y tú ganas hasta <b>+${fmt(maxReward)} Coins</b> por cada amigo que pague.</p>
+          <h2>Comparte Livecoins y <em>gana meses VIP gratis</em></h2>
+          <p>Por cada <b>${per} amigos que paguen</b> su plan, ganas <b>1 mes de VIP gratis</b>. Y tu amigo ahorra <b>${d.discountPct}%</b> en su primer mes.</p>
         </div>
         <div class="rf-ticket">
           <span class="rf-ticket-lbl">Tu código</span>
@@ -93,22 +93,21 @@
       </section>
 
       <div class="rf-stats">
-        <section class="rf-tile rf-wallet">
-          <div class="rf-tile-top"><span class="rf-tile-lbl">Saldo disponible</span><span class="rf-rate">${d.dayCost.pro} = 1 día PRO · ${d.dayCost.premium} = 1 día VIP</span></div>
-          <div class="rf-num">${fmt(d.coins)}<small>Coins</small></div>
-          <div class="rf-meter"><i style="width:${d.coins >= goal.cost ? 100 : pct}%"></i></div>
-          <p class="rf-hint">${d.coins >= goal.cost
-    ? (anyRedeem ? `Ya puedes canjear <b>${canDays(goal.plan)} día(s)</b> de ${PLAN_NAME[goal.plan]}.` : 'Tienes Coins suficientes para canjear cuando tu plan tenga fecha.')
-    : `Te faltan <b>${fmt(missing)} Coins</b> para ${d.coins || d.pendingCoins ? 'otro' : 'tu primer'} día gratis de ${PLAN_NAME[goal.plan]}.`}</p>
-          <button type="button" class="rf-btn rf-btn-main" data-ref="redeem" ${anyRedeem ? '' : 'disabled'}>Canjear por días</button>
-          ${(d.redeem || []).length ? '' : '<p class="rf-hint rf-muted">Tu plan actual no tiene días que sumar; guarda tus Coins para después.</p>'}
+        <section class="rf-tile rf-wallet${avail >= 1 ? ' rf-ready' : ''}">
+          <div class="rf-tile-top"><span class="rf-tile-lbl">Tu progreso</span><span class="rf-rate">${per} amigos que paguen = 1 mes VIP</span></div>
+          <div class="rf-num">${prog}<small>de ${per}</small></div>
+          <div class="rf-meter"><i style="width:${pct}%"></i></div>
+          <p class="rf-hint">${avail >= 1
+    ? `🎉 ¡Tienes <b>${avail} mes${avail === 1 ? '' : 'es'} de VIP</b> gratis listo${avail === 1 ? '' : 's'} para activar!`
+    : `Llevas <b>${prog}</b> · faltan <b>${missing}</b> amigo${missing === 1 ? '' : 's'} que paguen para ${paidF >= per ? 'tu próximo' : 'tu'} mes VIP gratis.`}</p>
+          ${avail >= 1 ? `<button type="button" class="rf-btn rf-btn-main rf-activate" data-ref="activate">Activar mes VIP gratis${avail > 1 ? ` (${avail})` : ''}</button>` : ''}
         </section>
         <section class="rf-tile">
-          <span class="rf-tile-lbl">En espera</span>
-          <div class="rf-num rf-gold">${fmt(d.pendingCoins)}<small>Coins</small></div>
-          <p class="rf-hint">${d.pendingCoins
-    ? `Se liberan ${d.holdDays} días después del pago de tu amigo. Próximo: <b>${new Date(d.nextRelease).toLocaleDateString('es-MX')}</b>.`
-    : `Cuando un amigo pague, sus Coins aparecen aquí y se liberan a los ${d.holdDays} días.`}</p>
+          <span class="rf-tile-lbl">Meses disponibles</span>
+          <div class="rf-num rf-gold">${avail}<small>mes${avail === 1 ? '' : 'es'}</small></div>
+          <p class="rf-hint">${avail
+    ? `Actívalos cuando quieras. Cada uno da <b>${days} días de VIP</b> desde que lo activas.`
+    : `Junta ${per} amigos que paguen y aquí aparecerá tu mes gratis.`}</p>
         </section>
         <section class="rf-tile">
           <span class="rf-tile-lbl">Amigos</span>
@@ -117,13 +116,18 @@
         </section>
       </div>
 
+      ${oldCoins > 0 ? `
+      <section class="rf-strip rf-oldcoins">
+        <div class="rf-strip-txt"><b>🪙 Tienes ${fmt(oldCoins)} Coins de antes</b><small>Del sistema anterior. Puedes canjearlos por días de PRO o VIP.</small></div>
+        <div class="rf-strip-form"><button type="button" class="rf-btn rf-btn-soft" data-ref="redeem" ${canRedeem ? '' : 'disabled'}>Canjear por días</button></div>
+      </section>` : ''}
+
       <section class="rf-steps">
         <h3>Cómo funciona</h3>
         <ol>
           <li><span class="rf-step-n">1</span><div><b>Comparte tu código</b><small>Copia tu invitación y mándala a tus amigos streamers.</small></div></li>
-          <li><span class="rf-step-n">2</span><div><b>Tu amigo se une</b><small>Crea su cuenta con tu código y ahorra ${d.discountPct}% en su primer mes.</small></div></li>
-          <li><span class="rf-step-n">3</span><div><b>Tú ganas Coins</b><small>Cuando paga, recibes Coins (se liberan a los ${d.holdDays} días):</small>
-            <div class="rf-rewards"><span>PRO <b>+${fmt(d.rewards.pro)}</b></span><span>VIP <b>+${fmt(d.rewards.premium)}</b></span><span>Founder <b>+${fmt(d.rewards.founder)}</b></span></div></div></li>
+          <li><span class="rf-step-n">2</span><div><b>Tu amigo se une y paga</b><small>Crea su cuenta con tu código, ahorra ${d.discountPct}% y contrata su plan (PRO, VIP o Founder).</small></div></li>
+          <li><span class="rf-step-n">3</span><div><b>Ganas meses VIP gratis</b><small>Por cada <b>${per} amigos que paguen</b>, ganas <b>1 mes de VIP</b>. Actívalo cuando quieras y empieza a correr ahí.</small></div></li>
         </ol>
       </section>
 
@@ -142,9 +146,8 @@
           <li>
             <span class="rf-av">${initial(f.username)}</span>
             <div class="rf-fr-txt"><b>@${esc(f.username)}</b><small>${f.at ? 'Se unió el ' + new Date(f.at).toLocaleDateString('es-MX') : ''}</small></div>
-            ${f.status === 'paid' ? `<span class="rf-tag rf-tag-ok">+${fmt(f.coins)} Coins</span>`
-    : f.status === 'blocked' ? '<span class="rf-tag rf-tag-off" title="Mismo correo o misma red que tú, o desde su red ya se usó otro código.">Sin Coins · misma persona o red</span>'
-      : f.status === 'pending' ? `<span class="rf-tag rf-tag-wait">+${fmt(f.coins)} el ${new Date(f.until).toLocaleDateString('es-MX')}</span>`
+            ${f.status === 'paid' ? '<span class="rf-tag rf-tag-ok">Pagó ✓ · cuenta para tu mes</span>'
+    : f.status === 'blocked' ? '<span class="rf-tag rf-tag-off" title="Mismo correo o misma red que tú, o desde su red ya se usó otro código.">No cuenta · misma persona o red</span>'
       : '<span class="rf-tag">Aún no paga</span>'}
           </li>`).join('')}</ul>`
     : '<div class="rf-empty">Aún no entra nadie con tu código.<br>Compártelo y aquí verás a tus amigos.</div>'}
@@ -228,6 +231,48 @@
     };
   }
 
+  // Confirmación simple (sí/no) para activar el mes.
+  function confirmBox(title, html, okLabel) {
+    return new Promise((resolve) => {
+      const back = document.createElement('div');
+      back.className = 'modal confirm-modal';
+      back.innerHTML = `
+        <div class="confirm-box" style="max-width:420px">
+          <div class="confirm-ico">🎁</div>
+          <h3>${esc(title)}</h3>
+          <p>${html}</p>
+          <div class="confirm-btns">
+            <button type="button" class="btn ghost c-cancel">Cancelar</button>
+            <button type="button" class="btn primary c-ok">${esc(okLabel || 'Aceptar')}</button>
+          </div>
+        </div>`;
+      document.body.appendChild(back);
+      const close = (v) => { back.remove(); resolve(v); };
+      back.querySelector('.c-cancel').onclick = () => close(false);
+      back.querySelector('.c-ok').onclick = () => close(true);
+      back.addEventListener('click', (e) => { if (e.target === back) close(false); });
+    });
+  }
+
+  async function doActivate(btn) {
+    if (!data || (Number(data.monthsAvailable) || 0) < 1) return;
+    const days = Number(data.freeMonthDays) || 30;
+    const ok = await confirmBox('Activar mes VIP gratis',
+      `Se activarán <b>${days} días de VIP</b> y empezarán a correr <b>ahora mismo</b>. ¿Activar?`, 'Activar');
+    if (!ok) return;
+    if (btn) btn.disabled = true;
+    try {
+      data = await api('/api/referrals/activate', {});
+      render();
+      say(`¡Listo! Se activaron ${days} días de VIP.`, 'ok');
+      // Solo el plan (los límites nuevos llegan por el WebSocket).
+      refreshPlanOnly();
+    } catch (e) {
+      if (btn) btn.disabled = false;
+      say(e.message, 'warn');
+    }
+  }
+
   // Ventana propia (la web no tiene askText del .exe).
   function askCode(value) {
     return new Promise((resolve) => {
@@ -275,6 +320,7 @@
     if (k === 'copy-link') return copy(data.link, 'Enlace copiado');
     if (k === 'copy-invite') return copy(inviteText(data), 'Invitación copiada');
     if (k === 'redeem') return askRedeem();
+    if (k === 'activate') return doActivate(b);
     if (k === 'edit-code') return editCode();
     if (k === 'apply') {
       const inp = document.querySelector(`#${VIEW_ID} [data-ref-input="apply"]`);

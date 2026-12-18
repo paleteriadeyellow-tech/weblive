@@ -5495,6 +5495,7 @@ export function createRoom({ id, username: account, roomKey, dataDir, giftsById,
     if (cached && cached.user === unique && now - cached.at < 40000) return cached;
     let live = null;
     let roomId = '';
+    let notFound = false;
     try {
       const probe = new TikTokLiveConnection(unique, {
         fetchRoomInfoOnConnect: false,
@@ -5510,8 +5511,10 @@ export function createRoom({ id, username: account, roomKey, dataDir, giftsById,
       live = Number.isFinite(st) && st > 0 ? st === 2 : false;
     } catch (e) {
       live = eulerOfflineMsg(e?.message) ? false : null;
+      // TikTok no conoce ese @ (mal escrito o lo cambiaron): se avisa distinto de «no está en vivo».
+      if (/user_not_found/i.test(String(e?.message || ''))) notFound = true;
     }
-    const out = { user: unique, at: now, live, roomId: live ? roomId : '' };
+    const out = { user: unique, at: now, live, roomId: live ? roomId : '', notFound: notFound && live !== true };
     probeTikTokLive._c = out;
     return out;
   }
@@ -5751,7 +5754,10 @@ export function createRoom({ id, username: account, roomKey, dataDir, giftsById,
         eulerFailStreak = 0;
         eulerNextTryAt = Date.now() + 90000;
         pushState();
-        if (!opts.auto) {
+        if (!opts.auto && probe.notFound) {
+          broadcast('tiktokUserNotFound', { username });
+          broadcast('log', { level: 'warn', text: `TikTok no encuentra el usuario @${username}. Revisa que sea tu @ exacto (si lo cambiaste hace poco, escribe el nuevo). Si estás seguro de que es correcto, pulsa otra vez y se intentará igual.` });
+        } else if (!opts.auto) {
           broadcast('log', { level: 'info', text: `TikTok dice que @${username} no está en vivo. Si ya empezaste tu live, pulsa «Conectar» otra vez.` });
         }
         return;
@@ -12908,6 +12914,17 @@ export function createRoom({ id, username: account, roomKey, dataDir, giftsById,
       flushStreamerRank();
     });
 
+    // ¿El que entra es Super Fan? Solo flags/insignias de Super Fan (no club de fans).
+    function memberIsSuperFan(data) {
+      const u = data?.user || {};
+      const ui = data?.userIdentity || u.userIdentity || {};
+      const yes = (v) => v === true || v === 1 || v === '1' || v === 'true';
+      if ([ui.isSuperFan, u.isSuperFan, u.superFan, u.isSuperFanOfAnchor].some(yes)) return true;
+      let txt = '';
+      try { txt = JSON.stringify([u.badges, u.userBadges, u.newUserBadges, u.badgeImageList]).toLowerCase(); } catch { return false; }
+      return txt.includes('superfan') || txt.includes('super_fan');
+    }
+    const superFanJoinSeen = new Set();
     conn.on(WebcastEvent.MEMBER, (data) => {
       if (conn !== connection) return;
       state.stats.joins++;
@@ -12942,10 +12959,14 @@ export function createRoom({ id, username: account, roomKey, dataDir, giftsById,
         normTikTokUser(joinInfo.username), String(joinInfo.username || '').trim(),
         normTikTokUser(joinInfo.nickname), String(joinInfo.nickname || '').trim(),
       ].filter(Boolean);
-      for (const k of joinKeys) chatSeenUsers.add(k);
+      const firstJoin = !joinKeys.some((k) => superFanJoinSeen.has(k));
+      for (const k of joinKeys) { chatSeenUsers.add(k); superFanJoinSeen.add(k); }
       if (joinInfo.username || joinInfo.nickname) {
         triggerVideos('userJoin', joinInfo);
       }
+      // «Super fan entró»: TikTok casi nunca manda el aviso especial; si el que entra
+      // trae insignia/flag de Super Fan, disparar aquí (una vez por live).
+      if (firstJoin && memberIsSuperFan(data)) { try { handleSuperFan(data, 'join'); } catch { /* ignore */ } }
       pushStatsThrottled();
     });
 
