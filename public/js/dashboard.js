@@ -1652,7 +1652,7 @@ function renderPlanPricing() {
     <div class="ipp-packs">${PLAN_PACKS.map(packCard).join('')}</div>
     <p class="ipp-legal">Al pagar aceptas los <a href="#" data-legal="terminos">Términos de servicio</a> y el <a href="#" data-legal="privacidad">Aviso de privacidad</a>.
       Los pagos no son reembolsables, salvo cobro duplicado o si tu plan no se activó (<a href="#" data-legal="reembolsos">política de reembolsos</a>).
-      No hay cobros automáticos: renuevas solo si quieres.</p>
+      El pago de un mes y los paquetes no se renuevan solos. La suscripción se cobra cada mes hasta que la canceles.</p>
   `;
 
   // Páginas legales: en la app de PC se abren en el navegador (la página vive en la nube).
@@ -1664,6 +1664,7 @@ function renderPlanPricing() {
       else window.open(url, '_blank', 'noopener,noreferrer');
     };
   });
+  decoratePlanSubscriptions(wrap);
   wrap.querySelectorAll('[data-pp-buy]').forEach((b) => {
     b.onclick = () => startPremiumPurchase(b.dataset.ppPlan || 'premium', b.dataset.ppPk || '', b.dataset.ppMethod || 'paypal', b);
   });
@@ -1674,6 +1675,87 @@ function renderPlanPricing() {
   wrap.querySelectorAll('[data-ipp-discord]').forEach((b) => {
     b.onclick = () => openPlanDiscord(b.dataset.ippDiscord);
   });
+}
+
+/* ---- Cobro mensual (suscripción PayPal). El plan solo se activa con un cobro completado. ---- */
+async function decoratePlanSubscriptions(wrap) {
+  if (!window.PAYPAL_PREMIUM?.subscriptions || window.IS_ADMIN) return;
+  let d = null;
+  try {
+    const r = await fetch('/api/paypal/subscription', { credentials: 'same-origin', cache: 'no-store' });
+    if (r.ok) d = await r.json();
+  } catch {}
+  if (!d || !d.enabled || !wrap.isConnected) return;
+  wrap.querySelectorAll('.ipp-subs').forEach((e) => e.remove());
+  const sub = d.subscription;
+  const tiers = { pro: 'pro', vip: 'premium', founder: 'founder' };
+  for (const [cls, plan] of Object.entries(tiers)) {
+    const foot = wrap.querySelector(`.ipp-tier.${cls} .ipp-foot`);
+    if (!foot) continue;
+    const box = document.createElement('div');
+    box.className = 'ipp-subs';
+    if (sub && sub.plan === plan) {
+      const when = sub.nextAt ? `Próximo cobro: <b>${new Date(sub.nextAt).toLocaleDateString('es-MX')}</b>` : `$${sub.monthly} USD cada mes`;
+      box.innerHTML = `<p class="ipp-sub-note">${sub.status === 'SUSPENDED' ? '⚠️ <b>El cobro mensual falló</b> y está detenido. Cancélalo y vuelve a suscribirte.' : `🔁 <b>Cobro mensual activo</b> · ${when}`}</p>
+        <button type="button" class="ipp-btn ghost" data-pp-unsub>Cancelar suscripción</button>`;
+      foot.prepend(box);
+    } else if (!sub && foot.querySelector('[data-pp-buy]')) {
+      box.innerHTML = `<button type="button" class="ipp-btn ${cls}" data-pp-sub="${plan}">🔁 Suscribirse</button>
+        <p class="ipp-sub-note">Cobro mensual automático · cancela cuando quieras</p>
+        <p class="ipp-sub-note">O paga un solo mes, sin renovación:</p>`;
+      foot.prepend(box);
+    }
+  }
+  wrap.querySelectorAll('[data-pp-sub]').forEach((b) => { b.onclick = () => startPlanSubscription(b.dataset.ppSub, b); });
+  wrap.querySelectorAll('[data-pp-unsub]').forEach((b) => { b.onclick = () => cancelPlanSubscription(wrap, b); });
+}
+
+async function startPlanSubscription(plan, btn) {
+  if (premiumPurchaseBusy) return;
+  premiumPurchaseBusy = true;
+  btn.disabled = true;
+  const untilBefore = Number(window.MY_PREMIUM_UNTIL || 0);
+  try {
+    const r = await fetch('/api/paypal/subscription/create', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ plan }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok && d.approveUrl) {
+      openPaypalCheckout(d.approveUrl, 'paypal');
+      showPaypalFallbackLink(d.approveUrl, btn);
+      toast('Abriendo PayPal. Tu plan se activa cuando se complete el cobro.');
+      watchPremiumActivation(untilBefore);
+      return;
+    }
+    toast((d && d.error) || 'No se pudo crear la suscripción.', 'warn');
+  } catch {
+    toast('No se pudo crear la suscripción. Revisa tu internet.', 'warn');
+  } finally {
+    premiumPurchaseBusy = false;
+    btn.disabled = false;
+  }
+}
+
+async function cancelPlanSubscription(wrap, btn) {
+  const yes = await askConfirm({
+    title: '¿Cancelar la suscripción?',
+    message: 'Ya no se te cobrará cada mes. Conservas los días que ya pagaste.',
+    confirmText: 'Cancelar suscripción', cancelText: 'Volver', icon: '🔁',
+  });
+  if (!yes) return;
+  btn.disabled = true;
+  try {
+    const r = await fetch('/api/paypal/subscription/cancel', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin', body: '{}',
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { toast((d && d.error) || 'No se pudo cancelar.', 'warn'); btn.disabled = false; return; }
+    toast('Suscripción cancelada. No habrá más cobros.', 'ok');
+    decoratePlanSubscriptions(wrap);
+  } catch {
+    toast('No se pudo cancelar. Revisa tu internet.', 'warn');
+    btn.disabled = false;
+  }
 }
 
 /* Precios y paquetes de la pestaña Planes (solo texto: el cobro de estos se hace por Discord). */
@@ -1772,6 +1854,7 @@ async function loadPaypalPremiumStatus() {
       founderFirst: d && d.founderFirst ? d.founderFirst : '50.00',
       founderMonthly: d && d.founderMonthly ? d.founderMonthly : '12.00',
       founderMember: !!(d && d.founderMember),
+      subscriptions: !!(d && d.subscriptions),
       referralDiscountPct: Number(d && d.referralDiscountPct) || 0,
       currency: d && d.currency ? d.currency : 'USD',
       days: d && d.days ? d.days : 30,

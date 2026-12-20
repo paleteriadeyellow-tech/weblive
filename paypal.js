@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
+import { createSubscriptions } from './paypal-subs.js';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -107,6 +108,8 @@ export function publicStatus(userId, isFounderMember) {
     currency: CURRENCY,
     days: DAYS,
     mode: MODE,
+    // Cobro mensual automático disponible (paypal-subs.js).
+    subscriptions: isConfigured() && String(process.env.PAYPAL_SUBSCRIPTIONS || '1') !== '0',
   };
 }
 
@@ -436,6 +439,14 @@ export function mountPaypalRoutes(app, {
     }
   }
 
+  const subs = createSubscriptions({
+    paypalFetch, loadLedger, saveLedger, resultPage, publicBase, isConfigured,
+    currency: CURRENCY, mode: MODE,
+    prices: { premium: AMOUNT, pro: PRO_AMOUNT, founderFirst: FOUNDER_FIRST, founderMonthly: FOUNDER_MONTHLY },
+    withDiscount, discountFor: (id) => referralDiscount(id), isFounderMember, grants, onGranted,
+  });
+  subs.mount(app, { userFromRequest, AUTH_REMOTE, proxyToRemote, json: express.json() });
+
   app.get('/api/paypal/status', async (req, res) => {
     if (AUTH_REMOTE) {
       if (await proxyToRemote(req, res, '/api/paypal/status')) return;
@@ -545,7 +556,9 @@ export function mountPaypalRoutes(app, {
       }
       const event = JSON.parse(raw.toString('utf8') || '{}');
       const type = String(event.event_type || '');
-      if (type === 'PAYMENT.CAPTURE.COMPLETED') {
+      if (await subs.webhook(event)) {
+        // cobro o cambio de una suscripción: ya atendido
+      } else if (type === 'PAYMENT.CAPTURE.COMPLETED') {
         const resu = event.resource || {};
         const info = {
           captureId: String(resu.id || ''),
