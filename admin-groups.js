@@ -61,6 +61,11 @@ export function createAdminGroups(dataDir) {
       const g = groups.find((x) => x.id === id);
       return g ? emojiFor(g) : '';
     },
+    /** Nombre que se enseña en «En live»: solo subpestañas con emoji (sin emoji no se publica). */
+    publicNameOf(id) {
+      const g = groups.find((x) => x.id === id);
+      return g && emojiFor(g) ? g.name : '';
+    },
     setEmoji(id, raw) {
       const g = groups.find((x) => x.id === id);
       if (!g) return { error: 'Esa subpestaña ya no existe.' };

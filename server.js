@@ -865,7 +865,7 @@ function mergePanelLivesLists(...lists) {
       const prev = map.get(key);
       if (!prev || (Number(l.viewers) || 0) >= (Number(prev.viewers) || 0)) {
         // La copia local del .exe no conoce las subpestañas: el emoji de la nube se conserva.
-        map.set(key, { ...l, tiktok: key, groupEmoji: l.groupEmoji || prev?.groupEmoji || '' });
+        map.set(key, { ...l, tiktok: key, groupEmoji: l.groupEmoji || prev?.groupEmoji || '', groupName: l.groupName || prev?.groupName || '' });
       }
     }
   }
@@ -927,6 +927,7 @@ function buildPanelLiveItem(userId, st) {
     n: Number(u?.n) || 0,
     // Solo el emoji de su subpestaña, nunca el nombre del grupo: este listado también es público.
     groupEmoji: u?.adminGroup ? adminGroups.emojiOf(u.adminGroup) : '',
+    groupName: u?.adminGroup ? adminGroups.publicNameOf(u.adminGroup) : '',
     // Multichat: si tiene Kick vinculado, la tarjeta muestra el icono de Kick (otra plataforma).
     kick: (u?.kick && u.kick.name) ? { name: String(u.kick.name).slice(0, 60) } : null,
     url: `https://www.tiktok.com/@${encodeURIComponent(tiktok)}/live`,
