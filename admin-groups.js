@@ -61,14 +61,14 @@ export function createAdminGroups(dataDir) {
       const g = groups.find((x) => x.id === id);
       return g ? emojiFor(g) : '';
     },
-    /** Nombre que se enseña en «En live»: solo subpestañas con emoji (sin emoji no se publica). */
+    /** Nombre que se enseña en «En live»: el de la subpestaña donde está la cuenta. */
     publicNameOf(id) {
       const g = groups.find((x) => x.id === id);
-      return g && emojiFor(g) ? g.name : '';
+      return g ? g.name : '';
     },
     colorOf(id) {
       const g = groups.find((x) => x.id === id);
-      return g && emojiFor(g) ? g.color || '' : '';
+      return g ? g.color || '' : '';
     },
     setColor(id, raw) {
       const g = groups.find((x) => x.id === id);
