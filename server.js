@@ -1778,6 +1778,10 @@ mountGiftCodeRoutes(app, {
     if (room) room.broadcastCaps?.(capsForUser(getUserById(userId)));
   },
   clientIp: referrals.clientIp,
+  // Subpestañas de Admin → Usuarios (se definen más abajo; aquí solo se usan al llegar una petición).
+  canMoveGroups: (user) => canMoveAdminGroups(user),
+  groupExists: (id) => adminGroups.has(id),
+  moveUsersToGroup: (ids, group) => setUsersAdminGroup(ids, group),
 });
 
 // Recargas (API de RecargasAmerica): solo admin; la clave vive en RECARGAS_API_KEY de Render.

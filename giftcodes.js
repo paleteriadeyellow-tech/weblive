@@ -125,6 +125,9 @@ export function mountGiftCodeRoutes(app, {
   afterRemoteChange,
   onPlanChanged,
   clientIp,
+  canMoveGroups,
+  groupExists,
+  moveUsersToGroup,
 } = {}) {
   const base = String(AUTH_REMOTE || '').replace(/\/+$/, '');
   const admin = requireAdmin || ((req, res) => res.status(403).json({ error: 'Solo admin.' }));
@@ -266,6 +269,10 @@ export function mountGiftCodeRoutes(app, {
     addLog({ by: full.username || String(user.id), action: 'canjear', code: key, batchId: c.batchId, userId: String(user.id), username: full.username || '', detail: planWord(plan, days) });
     try { save(); } catch (err) { console.error('[giftcodes] canje aplicado pero no se guardó el detalle:', key, err && err.message); }
     planChanged(user.id);
+    // Lote con subpestaña: la cuenta pasa a ese grupo. Si falla, el canje ya quedó hecho.
+    try {
+      if (batch.group && groupExists && groupExists(batch.group)) moveUsersToGroup([user.id], batch.group);
+    } catch (err) { console.error('[giftcodes] no se pudo mover al grupo:', err && err.message); }
     // Si ya tenía un plan mejor, los días se sumaron a ESE plan: decirlo tal cual.
     const gotPlan = String(after.plan || plan);
     const message = days > 0 && gotPlan !== plan && PLANS[gotPlan]
@@ -304,7 +311,7 @@ export function mountGiftCodeRoutes(app, {
     const batches = Object.values(d.batches)
       .map((b) => ({ ...b, counts: counts[b.id] || { free: 0, used: 0, void: 0, expired: 0 } }))
       .sort((a, b) => b.createdAt - a.createdAt);
-    res.json({ ok: true, batches, codes, log: d.log.slice(0, 400), plans: PLANS });
+    res.json({ ok: true, batches, codes, log: d.log.slice(0, 400), plans: PLANS, groupsOk: !!moveUsersToGroup });
   }));
 
   // Generar un lote.
@@ -337,6 +344,32 @@ export function mountGiftCodeRoutes(app, {
     addLog({ by: adminName, action: 'crear', batchId: id, detail: `${qty} × ${planWord(plan, days)} · para ${recipient}${validDays ? ` · vencen en ${validDays} días` : ''}` });
     save();
     res.json({ ok: true, batch: d.batches[id], codes: out });
+  }));
+
+  // Subpestaña del lote: mueve a quienes ya canjearon y a quienes canjeen después.
+  app.post('/api/admin/codes/group', express.json(), admin, safe(async (req, res) => {
+    if (canMoveGroups && !canMoveGroups(req.user)) return res.status(403).json({ error: 'Solo el admin principal puede mover cuentas de subpestaña.' });
+    if (base) return proxy(req, res, '/api/admin/codes/group', 'POST');
+    const d = load();
+    const batch = d.batches[String((req.body && req.body.batchId) || '')];
+    const group = String((req.body && req.body.group) || '');
+    if (!batch) return res.status(400).json({ error: 'Ese lote no existe.' });
+    if (group && !(groupExists && groupExists(group))) return res.status(400).json({ error: 'Esa subpestaña ya no existe.' });
+    let moved = 0;
+    if (group) {
+      const ids = [...new Set(Object.values(d.codes)
+        .filter((c) => c.batchId === batch.id && c.status === 'used' && c.usedBy)
+        .map((c) => String(c.usedBy.userId)))]
+        .filter((id) => { const u = getUserById(id); return u && !u.isAdmin; });
+      if (ids.length) {
+        const out = moveUsersToGroup(ids, group);
+        if (out && out.error) return res.status(500).json({ error: 'No se pudieron mover las cuentas.' });
+        moved = ids.length;
+      }
+    }
+    batch.group = group;
+    save();
+    res.json({ ok: true, group, moved });
   }));
 
   // Anular códigos SIN usar (uno, varios o todos los libres de un lote).
