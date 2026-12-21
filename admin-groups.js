@@ -56,7 +56,7 @@ export function createAdminGroups(dataDir) {
   }
   const taken = (name, exceptId) => groups.some((g) => g.id !== exceptId && g.name.toLowerCase() === name.toLowerCase());
   return {
-    list: () => groups.map((g) => ({ id: g.id, name: g.name, emoji: emojiFor(g) })),
+    list: () => groups.map((g) => ({ id: g.id, name: g.name, emoji: emojiFor(g), color: g.color || '' })),
     emojiOf(id) {
       const g = groups.find((x) => x.id === id);
       return g ? emojiFor(g) : '';
@@ -65,6 +65,20 @@ export function createAdminGroups(dataDir) {
     publicNameOf(id) {
       const g = groups.find((x) => x.id === id);
       return g && emojiFor(g) ? g.name : '';
+    },
+    colorOf(id) {
+      const g = groups.find((x) => x.id === id);
+      return g && emojiFor(g) ? g.color || '' : '';
+    },
+    setColor(id, raw) {
+      const g = groups.find((x) => x.id === id);
+      if (!g) return { error: 'Esa subpestaña ya no existe.' };
+      const color = String(raw || '').trim().toLowerCase();
+      if (color && !/^#[0-9a-f]{6}$/.test(color)) return { error: 'Ese color no es válido.' };
+      const prev = g.color;
+      g.color = color;
+      if (!save()) { g.color = prev; return { error: 'No se pudo guardar en el servidor.' }; }
+      return { group: g };
     },
     setEmoji(id, raw) {
       const g = groups.find((x) => x.id === id);
