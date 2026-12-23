@@ -47,6 +47,7 @@ export const CAPABILITIES = {
   overlays: [
     { key: 'ov_joindonorbolt', label: 'Join donador (rayo)', path: '/join-donor-bolt.html' },
     { key: 'ov_joinlive', label: 'Join al live', path: '/join-live.html' },
+    { key: 'ov_joinestelar', label: 'Entrada estelar', path: '/entrada-estelar.html' },
     { key: 'ov_joinlivemc', label: 'Join al live (Minecraft)', path: '/join-live-minecraft.html' },
     { key: 'ov_joinlivedbz', label: 'Join al live (Dragon Ball Z)', path: '/join-live-dragonball.html' },
     { key: 'ov_joinlivemario', label: 'Join al live (Mario Bros)', path: '/join-live-mario.html' },
@@ -91,6 +92,7 @@ export const CAPABILITIES = {
     { key: 'ov_giftsent', label: 'Regalo enviado', path: '/gift-sent.html' },
     { key: 'ov_giftfeed', label: 'Combo de regalos', path: '/gift-feed.html' },
     { key: 'ov_mejorregalo', label: 'Mejor regalo', path: '/mejorregalo.html' },
+    { key: 'ov_regalosrotatorio', label: 'Mejor regalo rotatorio (3 en 1)', path: '/regalos-rotatorio.html' },
     { key: 'ov_ultimoregalo', label: 'Último regalo', path: '/ultimoregalo.html' },
     { key: 'ov_mejorracha', label: 'Mejor racha', path: '/mejorracha.html' },
     { key: 'ov_batallaregalos', label: 'Batalla de regalos', path: '/batallaregalos.html' },
@@ -116,14 +118,15 @@ export const CAPABILITIES = {
     { key: 'ov_toplikes', label: 'Top likes', path: '/toplikes.html' },
     { key: 'ov_topdiamantes', label: 'Top diamantes', path: '/topdiamantes.html' },
     { key: 'ov_toplikeslista', label: 'Ranking likes (lista)', path: '/toplikes-lista.html' },
+    { key: 'ov_toplikespremio', label: 'Top likes premio', path: '/top-likes-premio.html' },
     { key: 'ov_topdiamanteslista', label: 'Ranking diamantes (lista)', path: '/topdiamantes-lista.html' },
+    { key: 'ov_topdiampremio', label: 'Top diamantes premio', path: '/top-diamantes-premio.html' },
     { key: 'ov_topvivo', label: 'Top en vivo', path: '/top-vivo.html' },
     { key: 'ov_rankrotatorio', label: 'Ranking rotatorio likes / diamantes (Glass)', path: '/ranking-rotatorio-glass.html' },
     { key: 'ov_toplikesgamer', label: 'Ranking likes (gamer)', path: '/toplikes-gamer.html' },
     { key: 'ov_topdiamgamer', label: 'Ranking monedas (gamer)', path: '/topdiamantes-gamer.html' },
     { key: 'ov_toppoints', label: 'Top 3 puntos', path: '/toppoints.html' },
     { key: 'ov_contadorseguidores', label: 'Contador de seguidores', path: '/contador-seguidores.html' },
-    { key: 'ov_contadorseguidoresmc', label: 'Contador de seguidores (Minecraft)', path: '/contador-seguidores-minecraft.html' },
     { key: 'ov_tiempolive', label: 'Tiempo en live (Neon)', path: '/tiempo-live-neon.html' },
     { key: 'ov_fuegos', label: 'Fuegos artificiales', path: '/fuegos.html' },
     { key: 'ov_chatgamer', label: 'Chat Gamer', path: '/chat-gamer.html' },
@@ -132,7 +135,6 @@ export const CAPABILITIES = {
     { key: 'ov_alertalikes', label: 'Alerta de likes', path: '/alerta-likes.html' },
     { key: 'ov_alertaseguidor', label: 'Alerta de nuevo seguidor', path: '/alerta-seguidor.html' },
     { key: 'ov_nuevoseguidorv2', label: 'Nuevo seguidor v2', path: '/nuevo-seguidor-v2.html' },
-    { key: 'ov_creditos', label: 'Créditos del live (final de película)', path: '/creditos.html' },
     { key: 'ov_arbolnavidad', label: 'Árbol de Navidad (esferas con foto)', path: '/arbol-navidad.html' },
     { key: 'ov_timer', label: 'Temporizador (overlay)', path: '/timer.html' },
     { key: 'ov_top1', label: 'Top 1 Donador (MVP)', path: '/top1.html' },
@@ -229,8 +231,6 @@ function defaultConfig() {
   freeFeatures.ov_spotifyplayer = false;
   freeFeatures.ov_youtube = false;
   freeFeatures.ov_editorrapido = false;
-  // Créditos de fin de live: Premium por defecto (el admin lo puede abrir para gratis).
-  freeFeatures.ov_creditos = false;
   freeFeatures.ov_arbolnavidad = false;
   // Juegos: cerrados en gratis salvo el pack básico. Cualquier juego nuevo = Premium.
   for (const g of CAPABILITIES.games) {
@@ -256,6 +256,11 @@ let configIsFallback = false;
    (el sorteo !pavo antes se controlaba con «Sorteos overlay»). */
 // OJO: debe ir ANTES de loadConfig() (si va después, al arrancar falla y se pierde la config).
 const FEATURE_INHERIT = {
+  // Overlays nuevos: siguen lo que el admin ya tenía puesto en su parecido.
+  ov_joinestelar: 'ov_joinlive',
+  ov_regalosrotatorio: 'ov_mejorregalo',
+  ov_toplikespremio: 'ov_toplikeslista',
+  ov_topdiampremio: 'ov_topdiamanteslista',
   // Antes iban con otro overlay: heredan lo que el admin ya tenía marcado.
   ov_jarronliquido: 'ov_jarron',
   ov_metapro: 'ov_meta',
