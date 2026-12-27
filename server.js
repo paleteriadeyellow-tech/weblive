@@ -4449,6 +4449,49 @@ app.post('/api/admin/announcements/delete', express.json(), requireAdmin, async 
   res.json({ ok: true, announcements: writeAnnouncements(next) });
 });
 
+/* ----------- Categorías de la pestaña Juegos (las define el admin; «Todos» no se guarda) ----------- */
+const GAME_CATS_FILE = path.join(DATA_DIR, 'game-categories.json');
+function cleanGameCategories(list) {
+  const ids = new Set();
+  return (Array.isArray(list) ? list : []).slice(0, 30).map((c) => {
+    const id = String(c?.id || '');
+    const name = String(c?.name || '').trim().slice(0, 30);
+    if (!/^[a-z0-9_-]{1,40}$/i.test(id) || !name || ids.has(id)) return null;
+    ids.add(id);
+    const games = [...new Set((Array.isArray(c.games) ? c.games : []).map(String))]
+      .filter((g) => /^[a-z0-9_-]{1,40}$/i.test(g)).slice(0, 300);
+    return { id, name, games };
+  }).filter(Boolean);
+}
+function readGameCategories() {
+  try { return cleanGameCategories(JSON.parse(fs.readFileSync(GAME_CATS_FILE, 'utf8')).categories); } catch { return []; }
+}
+app.get('/api/game-categories', async (req, res) => {
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+  const user = userFromRequest(req);
+  if (!user) return res.status(401).json({ error: 'no auth' });
+  const cookie = AUTH_REMOTE && remoteCookies.get(user.id);
+  if (cookie) {
+    try {
+      const r = await fetch(`${AUTH_REMOTE}/api/game-categories`, { headers: { Cookie: cookie } });
+      if (r.ok) return res.json(await r.json());
+    } catch {}
+  }
+  res.json({ categories: readGameCategories() });
+});
+app.post('/api/admin/game-categories', express.json({ limit: '200kb' }), requireAdmin, async (req, res) => {
+  if (AUTH_REMOTE) {
+    if (await proxyAdminToRemote(req, res, '/api/admin/game-categories', 'POST')) return;
+    return adminCloudUnavailable(res);
+  }
+  const categories = cleanGameCategories((req.body || {}).categories);
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  const tmp = GAME_CATS_FILE + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify({ categories, updatedAt: Date.now() }, null, 2));
+  fs.renameSync(tmp, GAME_CATS_FILE);
+  res.json({ ok: true, categories });
+});
+
 /* ----------- Feature flags globales (default ON; off solo si admin apaga) ----------- */
 const FEATURE_FLAGS_FILE = path.join(DATA_DIR, 'feature-flags.json');
 const FEATURE_FLAG_DEFS = [
