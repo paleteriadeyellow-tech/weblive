@@ -164,6 +164,11 @@ export const GAME_FEATURE_KEYS = [
   'game_bedrock', 'game_sandbox', 'game_roblox', 'game_roblox3', 'game_mariobros', 'game_smb3', 'game_smw',
   'game_mari0', 'game_plantasvszombies', 'game_pvzhybrid', 'game_repo', 'game_l4d', 'game_unturned',
   'game_gtavkoth', 'game_gtavchaos', 'game_gtavchiliad', 'game_crashctr', 'game_flappybird', 'game_pvzfusion', 'game_mk64', 'game_stacktower', 'game_crossyroad', 'game_bitearena', 'game_hillclimb', 'game_supermarket', 'game_peak', 'game_overcooked2', 'game_bottlebattle', 'game_pvzge', 'game_metalslug', 'game_geometrydash',
+  'game_robloxmt', 'game_barredora', 'game_cardetailing', 'game_poolcleaner', 'game_zombiewars', 'game_bolitas',
+  'game_orbixface', 'game_mowmania', 'game_cashrecolected', 'game_instapick', 'game_printchef', 'game_snakeinteractivo',
+  'game_carracing', 'game_carreraanimales', 'game_kaboom', 'game_versusball', 'game_pushwall', 'game_prizerain',
+  'game_duelobandos', 'game_penaltyarena', 'game_clashofcoins', 'game_ageoflivecoins', 'game_hillclimb2', 'game_parkourland',
+  'game_lagrantorre', 'game_towerblocks', 'game_wallbattle', 'game_cieloinfierno',
 ];
 
 function normalizeAllowedGames(list) {
