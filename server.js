@@ -4463,8 +4463,15 @@ function cleanGameCategories(list) {
     return { id, name, games };
   }).filter(Boolean);
 }
+/* Orden de las tarjetas (lo arrastra el admin). */
+function cleanGameOrder(list) {
+  return [...new Set((Array.isArray(list) ? list : []).map(String))].filter((g) => /^[a-z0-9_-]{1,40}$/i.test(g)).slice(0, 300);
+}
 function readGameCategories() {
-  try { return cleanGameCategories(JSON.parse(fs.readFileSync(GAME_CATS_FILE, 'utf8')).categories); } catch { return []; }
+  try {
+    const j = JSON.parse(fs.readFileSync(GAME_CATS_FILE, 'utf8'));
+    return { categories: cleanGameCategories(j.categories), order: cleanGameOrder(j.order) };
+  } catch { return { categories: [], order: [] }; }
 }
 app.get('/api/game-categories', async (req, res) => {
   res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
@@ -4477,19 +4484,23 @@ app.get('/api/game-categories', async (req, res) => {
       if (r.ok) return res.json(await r.json());
     } catch {}
   }
-  res.json({ categories: readGameCategories() });
+  res.json(readGameCategories());
 });
 app.post('/api/admin/game-categories', express.json({ limit: '200kb' }), requireAdmin, async (req, res) => {
   if (AUTH_REMOTE) {
     if (await proxyAdminToRemote(req, res, '/api/admin/game-categories', 'POST')) return;
     return adminCloudUnavailable(res);
   }
-  const categories = cleanGameCategories((req.body || {}).categories);
+  // Lo que no venga en la petición se conserva.
+  const body = req.body || {};
+  const prev = readGameCategories();
+  const categories = Array.isArray(body.categories) ? cleanGameCategories(body.categories) : prev.categories;
+  const order = Array.isArray(body.order) ? cleanGameOrder(body.order) : prev.order;
   fs.mkdirSync(DATA_DIR, { recursive: true });
   const tmp = GAME_CATS_FILE + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify({ categories, updatedAt: Date.now() }, null, 2));
+  fs.writeFileSync(tmp, JSON.stringify({ categories, order, updatedAt: Date.now() }, null, 2));
   fs.renameSync(tmp, GAME_CATS_FILE);
-  res.json({ ok: true, categories });
+  res.json({ ok: true, categories, order });
 });
 
 /* ----------- Feature flags globales (default ON; off solo si admin apaga) ----------- */
