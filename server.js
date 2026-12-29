@@ -17,6 +17,7 @@ import { createRoom } from './room.js';
 import { createLiveLockStore } from './live-lock.js';
 import { createLiveUsageStore, monthKey } from './live-usage.js';
 import { createErrorStore, createRateLimit } from './error-reports.js';
+import { createIdeaStore } from './idea-store.js';
 import { ensureViewerAvatar, sendCachedAvatar, findCachedAvatar, persistViewerAvatar } from './tt-avatar-cache.js';
 import { isEdgeTtsVoice, ttsSynthEdge, EDGE_EN_FALLBACK } from './edge-tts-synth.js';
 import { elevenLabsCloneVoice, elevenLabsListVoices, elevenLabsSpeak } from './elevenlabs-tts.js';
@@ -2096,6 +2097,23 @@ app.get('/api/admin/errors', requireAdmin, (req, res) => {
 app.post('/api/admin/errors/clear', requireAdmin, express.json(), (req, res) => {
   res.json(errorStore.clear(String(req.body?.id || '')));
 });
+/* Ideas de juegos que mandan los streamers desde Juegos (Admin › Ideas). */
+const ideaStore = createIdeaStore(path.join(DATA_DIR, 'game-ideas.json'));
+const ideaRate = createRateLimit(5);
+app.post('/api/game-ideas', express.json({ limit: '8kb' }), (req, res) => {
+  const body = req.body || {};
+  const user = userFromRequest(req) || (body.roomKey ? getUserByRoomKey(String(body.roomKey).trim()) : null);
+  if (!user) return res.status(401).json({ ok: false, error: 'Inicia sesión para enviar tu idea.' });
+  if (!ideaRate(user.id)) return res.json({ ok: false, error: 'Espera un minuto antes de mandar otra.' });
+  res.json(ideaStore.add(body.text, { username: user.username, version: body.version }));
+});
+app.get('/api/admin/game-ideas', requireAdmin, (req, res) => {
+  res.json({ ok: true, ideas: ideaStore.list() });
+});
+app.post('/api/admin/game-ideas/delete', requireAdmin, express.json(), (req, res) => {
+  res.json(ideaStore.remove(String(req.body?.id || '')));
+});
+
 // Admin: quién estuvo más tiempo en live en el mes (?month=AAAA-MM; por defecto el actual).
 app.get('/api/admin/live-usage', requireAdmin, (req, res) => {
   const mk = /^\d{4}-\d{2}$/.test(String(req.query.month || '')) ? String(req.query.month) : monthKey();

@@ -919,6 +919,7 @@ export function createRoom({ id, username: account, roomKey, dataDir, giftsById,
   let chatCatchupActive = false;
   let chatCatchupLast = null;
   let chatCatchupTimer = null;
+  let chatCatchupUntil = 0; // tope real: con chat activo no puede alargarse
   const CHAT_CATCHUP_IDLE_MS = 900;
   const CHAT_CATCHUP_MAX_MS = 3500;
   function clearChatCatchup() {
@@ -931,13 +932,15 @@ export function createRoom({ id, username: account, roomKey, dataDir, giftsById,
     clearTimeout(chatCatchupTimer);
     chatCatchupActive = true;
     chatCatchupLast = null;
+    chatCatchupUntil = Date.now() + CHAT_CATCHUP_MAX_MS;
     chatCatchupTimer = setTimeout(() => flushChatCatchup(), CHAT_CATCHUP_MAX_MS);
     try { chatCatchupTimer.unref?.(); } catch {}
   }
   function noteChatCatchup(data) {
     chatCatchupLast = data;
     clearTimeout(chatCatchupTimer);
-    chatCatchupTimer = setTimeout(() => flushChatCatchup(), CHAT_CATCHUP_IDLE_MS);
+    const wait = Math.max(0, Math.min(CHAT_CATCHUP_IDLE_MS, chatCatchupUntil - Date.now()));
+    chatCatchupTimer = setTimeout(() => flushChatCatchup(), wait);
     try { chatCatchupTimer.unref?.(); } catch {}
   }
   function flushChatCatchup() {
