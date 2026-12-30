@@ -168,7 +168,7 @@ export const GAME_FEATURE_KEYS = [
   'game_orbixface', 'game_mowmania', 'game_cashrecolected', 'game_instapick', 'game_printchef', 'game_snakeinteractivo',
   'game_carracing', 'game_carreraanimales', 'game_kaboom', 'game_versusball', 'game_pushwall', 'game_prizerain',
   'game_duelobandos', 'game_penaltyarena', 'game_clashofcoins', 'game_ageoflivecoins', 'game_hillclimb2', 'game_parkourland',
-  'game_lagrantorre', 'game_towerblocks', 'game_wallbattle', 'game_cieloinfierno',
+  'game_lagrantorre', 'game_towerblocks', 'game_barberia', 'game_twistrush', 'game_megawrap', 'game_moonnations', 'game_conquistacastillo', 'game_pixelchef', 'game_wallbattle', 'game_cieloinfierno',
 ];
 
 function normalizeAllowedGames(list) {
