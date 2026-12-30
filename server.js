@@ -4963,6 +4963,11 @@ app.post('/api/euler/firma', express.json({ limit: '4kb' }), async (req, res) =>
     // esté apagado; pedir la firma de esa sala vieja gastaba 1 de las «salas LIVE distintas por día».
     if (!roomId && uniqueId) {
       const q = await eulerRoomId(uniqueId);
+      // Euler falló (clave, plan o límite): no es que el usuario esté apagado.
+      if (!q.ok && q.status && q.status !== 200 && q.status !== 404) {
+        console.log('  [euler] ' + who + ' ' + tag + ': no dio la sala (' + q.status + ') ' + String(q.message || '').slice(0, 120));
+        return res.status(502).json({ ok: false, error: 'firma', message: 'No se pudo averiguar la sala del live (Euler ' + q.status + '). Usa «Conectar por enlace».' });
+      }
       if (!q.ok || !q.roomId) {
         console.log('  [euler] ' + who + ' ' + tag + ': sin sala (' + (q.status || '?') + ') → sin firma');
         return res.json(asJson(offlineReply()));
